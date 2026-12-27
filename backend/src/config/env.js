@@ -1,0 +1,211 @@
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+class ConfigError extends Error {
+  constructor(message) {
+    super(`[config] ${message}`);
+    this.name = 'ConfigError';
+  }
+}
+
+function required(name) {
+  const value = process.env[name];
+  if (value === undefined || String(value).trim() === '') {
+    throw new ConfigError(`Missing required environment variable: ${name}`);
+  }
+  return String(value).trim();
+}
+
+function toBool(name, fallback = false) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = String(raw).trim().toLowerCase();
+  if (['true', '1', 'yes', 'on'].includes(value)) return true;
+  if (['false', '0', 'no', 'off'].includes(value)) return false;
+  throw new ConfigError(`Invalid boolean environment variable ${name}: "${raw}"`);
+}
+
+function toNumber(name, fallback, { min = -Infinity, max = Infinity, integer = false } = {}) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
+    throw new ConfigError(`Invalid value for ${name}: "${raw}"`);
+  }
+  return value;
+}
+
+const nodeEnv = (process.env.NODE_ENV || 'development').trim().toLowerCase();
+const isProd = nodeEnv === 'production';
+
+const corsOrigins = (process.env.CORS_ORIGINS || (isProd ? '' : 'http://localhost:5173'))
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+if (isProd && corsOrigins.length === 0) {
+  throw new ConfigError('CORS_ORIGINS must contain at least one allowed origin in production');
+}
+if (corsOrigins.length === 0) {
+  corsOrigins.push('http://localhost:5173');
+}
+
+const jwtSecret = required('JWT_SECRET');
+if (jwtSecret.length < 32) {
+  throw new ConfigError('JWT_SECRET must be at least 32 characters long');
+}
+
+const cookieSameSite = (process.env.COOKIE_SAME_SITE || (isProd ? 'none' : 'lax'))
+  .trim()
+  .toLowerCase();
+if (!['lax', 'strict', 'none'].includes(cookieSameSite)) {
+  throw new ConfigError('COOKIE_SAME_SITE must be one of: lax, strict, none');
+}
+
+const cookieSecure = cookieSameSite === 'none' ? true : toBool('COOKIE_SECURE', isProd);
+
+const razorpayKeyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+const razorpayKeySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+const razorpayWebhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+if (isProd && (!razorpayKeyId || !razorpayKeySecret)) {
+  throw new ConfigError('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are required in production');
+}
+if (isProd && !razorpayWebhookSecret) {
+  throw new ConfigError('RAZORPAY_WEBHOOK_SECRET is required in production');
+}
+
+const imageStorage = (process.env.IMAGE_STORAGE || 'mock').trim().toLowerCase();
+if (!['mock', 'cloudinary'].includes(imageStorage)) {
+  throw new ConfigError("IMAGE_STORAGE must be 'mock' or 'cloudinary'");
+}
+
+const cloudinary = {
+  cloudName: '',
+  apiKey: '',
+  apiSecret: '',
+  folder: (process.env.CLOUDINARY_FOLDER || 'brundavan').trim(),
+};
+if (imageStorage === 'cloudinary') {
+  cloudinary.cloudName = required('CLOUDINARY_CLOUD_NAME');
+  cloudinary.apiKey = required('CLOUDINARY_API_KEY');
+  cloudinary.apiSecret = required('CLOUDINARY_API_SECRET');
+}
+
+const otpProvider = (process.env.OTP_PROVIDER || 'mock').trim().toLowerCase();
+if (!['mock', 'msg91', 'twilio'].includes(otpProvider)) {
+  throw new ConfigError('OTP_PROVIDER must be one of: mock, msg91, twilio');
+}
+
+const otpDevMode = toBool('DEV_MOCK_OTP', !isProd);
+if (isProd && otpProvider === 'mock') {
+  throw new ConfigError("OTP_PROVIDER cannot be 'mock' in production; configure msg91 or twilio");
+}
+if (isProd && otpDevMode) {
+  throw new ConfigError('DEV_MOCK_OTP must be false in production');
+}
+
+const msg91 = {
+  authKey: (process.env.MSG91_AUTH_KEY || '').trim(),
+  templateId: (process.env.MSG91_TEMPLATE_ID || '').trim(),
+  senderId: (process.env.MSG91_SENDER_ID || '').trim(),
+};
+if (otpProvider === 'msg91' && (!msg91.authKey || !msg91.templateId)) {
+  throw new ConfigError('MSG91_AUTH_KEY and MSG91_TEMPLATE_ID are required when OTP_PROVIDER=msg91');
+}
+
+const twilio = {
+  accountSid: (process.env.TWILIO_ACCOUNT_SID || '').trim(),
+  authToken: (process.env.TWILIO_AUTH_TOKEN || '').trim(),
+  fromNumber: (process.env.TWILIO_FROM_NUMBER || '').trim(),
+  messagingServiceSid: (process.env.TWILIO_MESSAGING_SERVICE_SID || '').trim(),
+};
+if (otpProvider === 'twilio') {
+  if (!twilio.accountSid || !twilio.authToken) {
+    throw new ConfigError('TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN are required when OTP_PROVIDER=twilio');
+  }
+  if (!twilio.fromNumber && !twilio.messagingServiceSid) {
+    throw new ConfigError('TWILIO_FROM_NUMBER or TWILIO_MESSAGING_SERVICE_SID is required when OTP_PROVIDER=twilio');
+  }
+}
+
+const config = {
+  nodeEnv,
+  isProd,
+  port: toNumber('PORT', 5000, { min: 1, max: 65535, integer: true }),
+  trustProxy: isProd || process.env.RENDER === 'true' || toBool('TRUST_PROXY', false),
+  corsOrigins,
+  mongoUri: required('MONGODB_URI'),
+  mongoDbName: (process.env.MONGODB_DB_NAME || '').trim() || undefined,
+  jwt: {
+    secret: jwtSecret,
+    expiresIn: (process.env.JWT_EXPIRES_IN || '7d').trim(),
+    cookieName: (process.env.COOKIE_NAME || 'bf_token').trim(),
+    cookieSameSite,
+    cookieSecure,
+    cookieMaxAgeDays: toNumber('COOKIE_MAX_AGE_DAYS', 7, { min: 1, max: 90, integer: true }),
+  },
+  admin: {
+    name: (process.env.ADMIN_NAME || 'Brundavan Admin').trim(),
+    email: (process.env.ADMIN_EMAIL || 'admin@brundavanfashions.in').trim().toLowerCase(),
+    phone: (process.env.ADMIN_PHONE || '9876543210').trim(),
+    password: process.env.ADMIN_PASSWORD || '',
+  },
+  razorpay: {
+    keyId: razorpayKeyId,
+    keySecret: razorpayKeySecret,
+    webhookSecret: razorpayWebhookSecret,
+  },
+  google: {
+    clientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+  },
+  imageStorage,
+  cloudinary,
+  otp: {
+    provider: otpProvider,
+    devMode: otpDevMode,
+    ttlMinutes: toNumber('OTP_TTL_MINUTES', 5, { min: 1, max: 30, integer: true }),
+    length: toNumber('OTP_LENGTH', 6, { min: 4, max: 8, integer: true }),
+    maxVerifyAttempts: toNumber('OTP_MAX_VERIFY_ATTEMPTS', 5, { min: 1, max: 10, integer: true }),
+    resendCooldownSeconds: toNumber('OTP_RESEND_COOLDOWN_SECONDS', 60, {
+      min: 15,
+      max: 600,
+      integer: true,
+    }),
+    maxSendsPerWindow: toNumber('OTP_MAX_SENDS_PER_WINDOW', 5, {
+      min: 1,
+      max: 20,
+      integer: true,
+    }),
+    sendWindowMinutes: toNumber('OTP_SEND_WINDOW_MINUTES', 15, {
+      min: 1,
+      max: 1440,
+      integer: true,
+    }),
+    hashSecret: (process.env.OTP_HASH_SECRET || '').trim() || jwtSecret,
+    senderName: (process.env.SMS_SENDER_NAME || 'Brundavan Fashions').trim(),
+    msg91,
+    twilio,
+  },
+  store: {
+    shippingFee: toNumber('SHIPPING_FEE', 79, { min: 0 }),
+    freeShippingThreshold: toNumber('FREE_SHIPPING_THRESHOLD', 1999, { min: 0 }),
+    codFee: toNumber('COD_FEE', 0, { min: 0 }),
+    defaultLowStockThreshold: toNumber('DEFAULT_LOW_STOCK_THRESHOLD', 5, {
+      min: 0,
+      integer: true,
+    }),
+    maxQtyPerItem: toNumber('MAX_QTY_PER_ITEM', 10, { min: 1, max: 100, integer: true }),
+    maxUploadSizeMb: toNumber('MAX_UPLOAD_SIZE_MB', 5, { min: 1, max: 20, integer: true }),
+  },
+  rateLimit: {
+    windowMinutes: toNumber('RATE_LIMIT_WINDOW_MINUTES', 15, { min: 1 }),
+    max: toNumber('RATE_LIMIT_MAX', 300, { min: 1, integer: true }),
+    authMax: toNumber('AUTH_RATE_LIMIT_MAX', 20, { min: 1, integer: true }),
+    otpSendMax: toNumber('OTP_SEND_RATE_LIMIT_MAX', 10, { min: 1, integer: true }),
+    otpVerifyMax: toNumber('OTP_VERIFY_RATE_LIMIT_MAX', 20, { min: 1, integer: true }),
+    paymentMax: toNumber('PAYMENT_RATE_LIMIT_MAX', 30, { min: 1, integer: true }),
+  },
+};
+
+export default config;
