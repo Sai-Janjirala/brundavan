@@ -50,7 +50,7 @@ brundavan/
 └── README.md
 ```
 
-The Vite project files at the repository root (`index.html`, `src/`, root `package.json`) are the original prototype scaffold and are **not** part of the application. Deploy and develop using `backend/` and `frontend/` only.
+All application code, dependencies, and environment templates live under `backend/` and `frontend/`. The repository root contains only this `README.md`, `.gitignore`, and `render.yaml`.
 
 ## Prerequisites
 
