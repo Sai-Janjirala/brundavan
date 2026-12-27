@@ -4,6 +4,7 @@ import {
   Edit3,
   Eye,
   Heart,
+  MessageCircle,
   Minus,
   PackagePlus,
   Plus,
@@ -25,6 +26,7 @@ interface ProductCatalogProps {
   onUpdateQty: (productId: string, option: string, delta: number) => void;
   onQuickView: (product: Product) => void;
   onBookNow: (product: Product) => void;
+  isAdmin: boolean;
   onOpenAdmin: (editProduct?: Product) => void;
 }
 
@@ -40,6 +42,7 @@ export function ProductCatalog({
   onUpdateQty,
   onQuickView,
   onBookNow,
+  isAdmin,
   onOpenAdmin,
 }: ProductCatalogProps) {
   const [sortBy, setSortBy] = useState<SortOption>('featured');
@@ -98,7 +101,6 @@ export function ProductCatalog({
 
   return (
     <section id="catalog" className="mx-auto max-w-7xl px-3 py-8 sm:px-6 sm:py-10">
-      {/* Section Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-[#C2185B] uppercase">
@@ -108,23 +110,26 @@ export function ProductCatalog({
           <h2 className="font-display mt-1 text-2xl font-bold text-[#4A0E5C] sm:text-3xl">
             {activeCategory === 'All' ? 'Latest Collection' : activeCategory}
           </h2>
-          <p className="mt-1 text-xs text-[#7D5A88] sm:text-sm">
-            {products.length === 0
-              ? 'Ready for Admin to add products (Category, SKC, MRP, Offer Price)'
-              : `Showing ${filteredProducts.length} item${filteredProducts.length === 1 ? '' : 's'}`}
-          </p>
+          {products.length > 0 && (
+            <p className="mt-1 text-xs text-[#7D5A88] sm:text-sm">
+              Showing {filteredProducts.length} item
+              {filteredProducts.length === 1 ? '' : 's'}
+            </p>
+          )}
         </div>
 
-        {/* Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onOpenAdmin()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#4A0E5C] px-4 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#6B1D82]"
-          >
-            <PackagePlus className="h-3.5 w-3.5 text-[#F3C64F]" />
-            Admin: Add / Edit Products
-          </button>
+          {/* Admin-only button */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => onOpenAdmin()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#4A0E5C] px-4 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#6B1D82]"
+            >
+              <PackagePlus className="h-3.5 w-3.5 text-[#F3C64F]" />
+              Admin: Add / Edit Products
+            </button>
+          )}
 
           {products.length > 0 && (
             <>
@@ -188,30 +193,41 @@ export function ProductCatalog({
         ))}
       </div>
 
-      {/* Empty State when Admin has not added products yet */}
+      {/* Empty State: Customer sees clean coming-soon message; Admin sees Add button */}
       {products.length === 0 ? (
-        <div className="mt-6 rounded-3xl border-2 border-dashed border-[#D8B4E2] bg-white/80 px-6 py-12 text-center shadow-2xs">
+        <div className="mt-6 rounded-3xl border border-[#EFE3D0] bg-white/90 px-6 py-12 text-center shadow-2xs">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F7EEF9] text-[#5B106E]">
-            <PackagePlus className="h-7 w-7" />
+            <ShoppingBag className="h-7 w-7" />
           </div>
           <h3 className="font-display mt-4 text-xl font-bold text-[#4A0E5C]">
-            Catalog Ready for Admin Products
+            New Collection Arriving Soon
           </h3>
           <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#7D5A88] sm:text-sm">
-            No dummy products are preloaded. Click below to add products with{' '}
-            <strong className="text-[#4A0E5C]">
-              Category, SKC, MRP, and Offer Price
-            </strong>{' '}
-            and preview the live Add-to-Cart &amp; Booking flow.
+            {isAdmin
+              ? 'You are in Admin Mode. Add products with Category, SKC, MRP, and Offer Price to publish them to your store.'
+              : 'Our latest Sarees, Maggam Works, and Designer Blouses are being updated. Visit our Warangal or Hanamkonda showrooms or reach us on WhatsApp!'}
           </p>
-          <button
-            type="button"
-            onClick={() => onOpenAdmin()}
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#C2185B] to-[#6B1D82] px-6 py-3 text-xs font-bold text-white shadow-md transition hover:brightness-110 sm:text-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Add First Product (Admin)
-          </button>
+
+          {isAdmin ? (
+            <button
+              type="button"
+              onClick={() => onOpenAdmin()}
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#C2185B] to-[#6B1D82] px-6 py-3 text-xs font-bold text-white shadow-md transition hover:brightness-110 sm:text-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Add First Product (Admin)
+            </button>
+          ) : (
+            <a
+              href="https://wa.me/919985109111"
+              target="_blank"
+              rel="noreferrer"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-bold text-white shadow-md transition hover:brightness-95 sm:text-sm"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Enquire on WhatsApp (+91 9985109111)
+            </a>
+          )}
         </div>
       ) : filteredProducts.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-[#DFC9E6] bg-white p-10 text-center">
@@ -249,7 +265,6 @@ export function ProductCatalog({
                 key={product.id}
                 className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-xs ring-1 ring-[#EFE3D0] transition hover:-translate-y-0.5 hover:shadow-md"
               >
-                {/* Image or Placeholder */}
                 <div className="relative p-2 pb-0 sm:p-2.5 sm:pb-0">
                   <div
                     onClick={() => onQuickView(product)}
@@ -276,7 +291,6 @@ export function ProductCatalog({
                     )}
                   </div>
 
-                  {/* SKC & Discount Badges */}
                   <div className="pointer-events-none absolute top-4 left-4 flex flex-col gap-1">
                     <span className="rounded-full bg-[#4A0E5C] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#F3C64F] uppercase shadow-xs">
                       {product.skc}
@@ -288,7 +302,6 @@ export function ProductCatalog({
                     )}
                   </div>
 
-                  {/* Wishlist, Quick View & Admin Edit */}
                   <div className="absolute top-4 right-4 flex flex-col gap-1.5">
                     <button
                       type="button"
@@ -312,19 +325,22 @@ export function ProductCatalog({
                     >
                       <Eye className="h-4 w-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenAdmin(product)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#4A0E5C] shadow-sm ring-1 ring-[#EFE3D0] transition hover:bg-[#C2185B] hover:text-white"
-                      aria-label="Edit product"
-                      title="Edit product (Admin)"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
+
+                    {/* Edit button ONLY visible to Admin */}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenAdmin(product)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#4A0E5C] shadow-sm ring-1 ring-[#EFE3D0] transition hover:bg-[#C2185B] hover:text-white"
+                        aria-label="Edit product"
+                        title="Edit product (Admin)"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Product Details */}
                 <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
                   <div>
                     <div className="flex items-center justify-between gap-1.5">
@@ -349,7 +365,6 @@ export function ProductCatalog({
                   </div>
 
                   <div className="mt-3">
-                    {/* Offer Price & MRP */}
                     <div className="flex items-baseline gap-2">
                       <span className="text-base font-extrabold text-[#4A0E5C] sm:text-lg">
                         ₹{product.offerPrice.toLocaleString('en-IN')}
@@ -361,7 +376,6 @@ export function ProductCatalog({
                       )}
                     </div>
 
-                    {/* Action Buttons */}
                     <div className="mt-3 flex flex-col gap-1.5 sm:flex-row">
                       {qtyInCart > 0 ? (
                         <div className="flex flex-1 items-center justify-between rounded-full bg-[#4A0E5C] px-2 py-1.5 text-white">

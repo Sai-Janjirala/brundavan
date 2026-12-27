@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Gift,
   Home,
+  LogOut,
   MapPin,
   Menu,
   PackagePlus,
@@ -24,8 +25,10 @@ interface HeaderProps {
   onSearchChange: (q: string) => void;
   cartCount: number;
   onOpenCart: () => void;
-  onOpenBookingsInfo: () => void;
+  onOpenAccount: () => void;
+  isAdmin: boolean;
   onOpenAdmin: () => void;
+  onLogoutAdmin: () => void;
 }
 
 const NAV_ITEMS: {
@@ -53,8 +56,10 @@ export function Header({
   onSearchChange,
   cartCount,
   onOpenCart,
-  onOpenBookingsInfo,
+  onOpenAccount,
+  isAdmin,
   onOpenAdmin,
+  onLogoutAdmin,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -71,29 +76,26 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-40 bg-white shadow-sm">
-      {/* Top Announcement Bar matching reference */}
+      {/* Top Announcement Bar */}
       <div className="bg-[#4A0E5C] text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-1.5 text-xs sm:px-6">
           <div className="flex items-center gap-3">
             <div className="hidden items-center gap-1.5 lg:flex">
               <span className="text-white/90">Follow Us :</span>
               <a
-                href="#contact"
-                aria-label="Instagram"
+                href="https://instagram.com/brundavanfashions_wgl"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Instagram brundavanfashions_wgl"
                 className="flex h-5 w-5 items-center justify-center rounded bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-[10px] font-bold"
               >
                 IG
               </a>
               <a
-                href="#contact"
-                aria-label="Facebook"
-                className="flex h-5 w-5 items-center justify-center rounded bg-[#1877F2] text-[10px] font-bold"
-              >
-                f
-              </a>
-              <a
-                href="#contact"
-                aria-label="YouTube"
+                href="https://www.youtube.com/@brundavanfashions1_wgl"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="YouTube brundavanfashions1_wgl"
                 className="flex h-5 w-5 items-center justify-center rounded bg-[#FF0000] text-[10px] font-bold"
               >
                 YT
@@ -147,7 +149,6 @@ export function Header({
       {/* Main Brand Header */}
       <div className="border-b border-[#EFE3D0] bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5">
-          {/* Mobile Menu Trigger */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
@@ -157,7 +158,6 @@ export function Header({
             <Menu className="h-5 w-5" />
           </button>
 
-          {/* Brand Logo */}
           <a
             href="#top"
             onClick={(e) => {
@@ -215,19 +215,32 @@ export function Header({
               <Search className="h-5 w-5" />
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="flex items-center gap-1.5 rounded-full bg-[#F7EEF9] px-2.5 py-1.5 text-xs font-bold text-[#4A0E5C] ring-1 ring-[#DFC9E6] transition hover:bg-[#4A0E5C] hover:text-white"
-              title="Manage Products (Admin)"
-            >
-              <PackagePlus className="h-4 w-4" />
-              <span className="hidden sm:inline">Admin</span>
-            </button>
+            {/* Admin Controls — ONLY visible when logged in as Admin */}
+            {isAdmin && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={onOpenAdmin}
+                  className="flex items-center gap-1.5 rounded-full bg-[#4A0E5C] px-3 py-1.5 text-xs font-bold text-[#F3C64F] shadow-sm transition hover:bg-[#6B1D82]"
+                >
+                  <PackagePlus className="h-4 w-4" />
+                  <span className="hidden sm:inline">Manage Products</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onLogoutAdmin}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DFC9E6] text-[#7D5A88] hover:bg-red-50 hover:text-red-600"
+                  title="Exit Admin Mode"
+                  aria-label="Exit Admin Mode"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
-              onClick={onOpenBookingsInfo}
+              onClick={onOpenAccount}
               className="hidden flex-col items-center rounded-lg px-2 py-1 text-[#4A0E5C] transition hover:bg-[#F7EEF9] sm:flex"
             >
               <User className="h-5 w-5" />
@@ -278,7 +291,7 @@ export function Header({
         )}
       </div>
 
-      {/* Purple Navigation Bar (Desktop) */}
+      {/* Purple Navigation Bar */}
       <nav
         className="hidden bg-gradient-to-r from-[#4A0E5C] via-[#5B106E] to-[#4A0E5C] text-white lg:block"
         aria-label="Main navigation"
@@ -351,17 +364,19 @@ export function Header({
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenAdmin();
-                }}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#4A0E5C] px-4 py-2.5 text-xs font-bold text-white"
-              >
-                <PackagePlus className="h-4 w-4 text-[#F3C64F]" />
-                Admin: Add / Edit Products
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAdmin();
+                  }}
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#4A0E5C] px-4 py-2.5 text-xs font-bold text-white"
+                >
+                  <PackagePlus className="h-4 w-4 text-[#F3C64F]" />
+                  Admin: Manage Products
+                </button>
+              )}
 
               <div className="mt-4 rounded-xl bg-[#FDF8F0] p-3.5 ring-1 ring-[#EFE3D0]">
                 <p className="text-xs font-bold tracking-wide text-[#4A0E5C] uppercase">

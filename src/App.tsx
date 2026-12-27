@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, Lock, X } from 'lucide-react';
 import { BLOUSE_OPTIONS, INITIAL_PRODUCTS } from './data/catalog';
 import type { CartItem, CategoryName, Product } from './types';
 import { Header } from './components/Header';
@@ -7,6 +7,7 @@ import { HeroSection } from './components/HeroSection';
 import { CategoryStrip } from './components/CategoryStrip';
 import { TrustBar } from './components/TrustBar';
 import { ProductCatalog } from './components/ProductCatalog';
+import { FoundersSection } from './components/FoundersSection';
 import { ProductModal } from './components/ProductModal';
 import { CartDrawer } from './components/CartDrawer';
 import { BookingModal } from './components/BookingModal';
@@ -15,6 +16,8 @@ import { Footer } from './components/Footer';
 import { MobileBottomBar } from './components/MobileBottomBar';
 
 const STORAGE_KEY = 'brundavan_products_v1';
+const ADMIN_SESSION_KEY = 'brundavan_admin_auth';
+const ADMIN_PASSCODE = '9985';
 
 export function App() {
   const [products, setProducts] = useState<Product[]>(() => {
@@ -38,6 +41,14 @@ export function App() {
     }
   }, [products]);
 
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
   const [activeCategory, setActiveCategory] = useState<CategoryName>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -46,9 +57,23 @@ export function App() {
   const [bookingItems, setBookingItems] = useState<CartItem[] | null>(null);
   const [bookingFromCart, setBookingFromCart] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [showAccountInfo, setShowAccountInfo] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [passcodeError, setPasscodeError] = useState('');
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminEditProduct, setAdminEditProduct] = useState<Product | null>(null);
+
+  // Allow opening Admin login prompt via ?admin=true or #admin
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('admin') === 'true' || window.location.hash === '#admin') {
+      if (isAdmin) {
+        setAdminOpen(true);
+      } else {
+        setShowAccountModal(true);
+      }
+    }
+  }, [isAdmin]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -57,7 +82,38 @@ export function App() {
     }, 2500);
   };
 
+  const handleAdminLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passcodeInput.trim() === ADMIN_PASSCODE) {
+      setIsAdmin(true);
+      try {
+        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+      } catch {
+        // ignore
+      }
+      setPasscodeInput('');
+      setPasscodeError('');
+      setShowAccountModal(false);
+      setAdminOpen(true);
+      showToast('Admin Mode enabled');
+    } else {
+      setPasscodeError('Incorrect passcode. Please try again.');
+    }
+  };
+
+  const handleLogoutAdmin = () => {
+    setIsAdmin(false);
+    setAdminOpen(false);
+    try {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    showToast('Switched to Customer View');
+  };
+
   const handleSaveProduct = (product: Product) => {
+    if (!isAdmin) return;
     setProducts((prev) => {
       const exists = prev.some((p) => p.id === product.id);
       if (exists) {
@@ -69,12 +125,14 @@ export function App() {
   };
 
   const handleDeleteProduct = (id: string) => {
+    if (!isAdmin) return;
     setProducts((prev) => prev.filter((p) => p.id !== id));
     setCart((prev) => prev.filter((c) => c.product.id !== id));
     showToast('Product removed');
   };
 
   const handleOpenAdmin = (editProduct?: Product) => {
+    if (!isAdmin) return;
     setAdminEditProduct(editProduct ?? null);
     setAdminOpen(true);
   };
@@ -152,8 +210,10 @@ export function App() {
         onSearchChange={setSearchQuery}
         cartCount={cartCount}
         onOpenCart={() => setIsCartOpen(true)}
-        onOpenBookingsInfo={() => setShowAccountInfo(true)}
+        onOpenAccount={() => setShowAccountModal(true)}
+        isAdmin={isAdmin}
         onOpenAdmin={() => handleOpenAdmin()}
+        onLogoutAdmin={handleLogoutAdmin}
       />
 
       <main>
@@ -182,8 +242,11 @@ export function App() {
           onUpdateQty={handleUpdateQty}
           onQuickView={(product) => setQuickViewProduct(product)}
           onBookNow={(product) => handleBookNowSingle(product)}
+          isAdmin={isAdmin}
           onOpenAdmin={handleOpenAdmin}
         />
+
+        <FoundersSection />
       </main>
 
       <Footer />
@@ -222,44 +285,101 @@ export function App() {
         onBookingSuccess={handleBookingSuccess}
       />
 
-      <AdminModal
-        key={adminEditProduct?.id ?? (adminOpen ? 'new' : 'closed')}
-        isOpen={adminOpen}
-        onClose={() => {
-          setAdminOpen(false);
-          setAdminEditProduct(null);
-        }}
-        products={products}
-        onSaveProduct={handleSaveProduct}
-        onDeleteProduct={handleDeleteProduct}
-        initialEditProduct={adminEditProduct}
-      />
+      {isAdmin && (
+        <AdminModal
+          key={adminEditProduct?.id ?? (adminOpen ? 'new' : 'closed')}
+          isOpen={adminOpen}
+          onClose={() => {
+            setAdminOpen(false);
+            setAdminEditProduct(null);
+          }}
+          products={products}
+          onSaveProduct={handleSaveProduct}
+          onDeleteProduct={handleDeleteProduct}
+          initialEditProduct={adminEditProduct}
+        />
+      )}
 
-      {showAccountInfo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+      {/* Account / Admin Login Modal */}
+      {showAccountModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+          <div className="relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
             <button
               type="button"
-              onClick={() => setShowAccountInfo(false)}
+              onClick={() => {
+                setShowAccountModal(false);
+                setPasscodeError('');
+              }}
               className="absolute top-4 right-4 rounded-full p-1 text-[#7D5A88] hover:bg-[#F7EEF9]"
               aria-label="Close"
             >
               <X className="h-5 w-5" />
             </button>
-            <h3 className="font-display text-xl font-bold text-[#4A0E5C]">
-              Customer Account
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-[#5E4266]">
-              Frontend UI sample for Brundavan Fashions. Login &amp; backend sync
-              will be connected in the next phase.
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowAccountInfo(false)}
-              className="mt-5 w-full rounded-full bg-[#4A0E5C] py-2.5 text-xs font-bold text-white"
-            >
-              Got it
-            </button>
+
+            <div className="text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F7EEF9] text-[#4A0E5C]">
+                <Lock className="h-5 w-5" />
+              </div>
+              <h3 className="font-display mt-3 text-xl font-bold text-[#4A0E5C]">
+                {isAdmin ? 'Admin Session Active' : 'Store Account'}
+              </h3>
+              <p className="mt-1 text-xs text-[#7D5A88]">
+                {isAdmin
+                  ? 'You are signed in as Admin and can add or edit products.'
+                  : 'Customers can browse & book directly. Store Admin? Sign in below.'}
+              </p>
+            </div>
+
+            {isAdmin ? (
+              <div className="mt-5 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAccountModal(false);
+                    setAdminOpen(true);
+                  }}
+                  className="w-full rounded-full bg-[#4A0E5C] py-2.5 text-xs font-bold text-white"
+                >
+                  Open Product Manager
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleLogoutAdmin();
+                    setShowAccountModal(false);
+                  }}
+                  className="w-full rounded-full border border-[#DFC9E6] py-2.5 text-xs font-bold text-[#C2185B]"
+                >
+                  Exit Admin Mode
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleAdminLogin} className="mt-5 space-y-3">
+                {passcodeError && (
+                  <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
+                    {passcodeError}
+                  </p>
+                )}
+                <div>
+                  <label className="text-xs font-bold text-[#4A0E5C]">
+                    Admin Passcode
+                  </label>
+                  <input
+                    type="password"
+                    value={passcodeInput}
+                    onChange={(e) => setPasscodeInput(e.target.value)}
+                    placeholder="Enter admin passcode"
+                    className="mt-1 w-full rounded-xl border border-[#DFC9E6] px-3.5 py-2.5 text-sm focus:border-[#6B1D82] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full rounded-full bg-gradient-to-r from-[#C2185B] to-[#6B1D82] py-2.5 text-xs font-bold text-white shadow"
+                >
+                  Sign In as Admin
+                </button>
+              </form>
+            )}
           </div>
         </div>
       )}
