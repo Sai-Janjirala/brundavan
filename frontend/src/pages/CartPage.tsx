@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,11 +13,29 @@ import { useCart } from '../context/CartContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { FALLBACK_PAYMENT_SETTINGS, MAX_QTY_PER_ITEM } from '../lib/config';
 import { formatCurrency } from '../lib/format';
+import { paymentService } from '../services/payment.service';
+import type { PaymentConfig } from '../types';
 
 export function CartPage() {
   useDocumentTitle('Shopping Bag');
 
   const { items, itemCount, subtotal, mrpTotal, updateQuantity, removeItem } = useCart();
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    paymentService
+      .getConfig()
+      .then((config) => {
+        if (!cancelled) setPaymentConfig(config);
+      })
+      .catch(() => {
+        // Keep fallback payment settings when live config is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   if (items.length === 0) {
     return (
@@ -39,9 +58,10 @@ export function CartPage() {
   }
 
   const savings = Math.max(0, mrpTotal - subtotal);
-  const freeShippingThreshold = FALLBACK_PAYMENT_SETTINGS.freeShippingThreshold;
+  const shippingConfig = paymentConfig ?? FALLBACK_PAYMENT_SETTINGS;
+  const freeShippingThreshold = shippingConfig.freeShippingThreshold;
   const shippingFee =
-    subtotal >= freeShippingThreshold ? 0 : FALLBACK_PAYMENT_SETTINGS.shippingFee;
+    subtotal >= freeShippingThreshold ? 0 : shippingConfig.shippingFee;
   const estimatedTotal = subtotal + shippingFee;
 
   return (

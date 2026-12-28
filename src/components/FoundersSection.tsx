@@ -30,7 +30,7 @@ export function FoundersSection() {
               Welcome to Brundavan Fashions
             </h2>
             <p className="mt-1 text-xs font-bold tracking-widest text-[#C2185B] uppercase">
-              Ladies Emporium &bull; Wholesale &amp; Retail
+              Sarees &bull; Wholesale &amp; Retail
             </p>
 
             <p className="mt-3 text-sm leading-relaxed text-[#5E4266]">

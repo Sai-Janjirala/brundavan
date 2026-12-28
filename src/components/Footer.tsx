@@ -13,7 +13,7 @@ export function Footer() {
             Brundavan Fashions
           </h3>
           <p className="text-xs font-semibold tracking-widest text-[#C2185B] uppercase">
-            Ladies Emporium
+            Saree Store
           </p>
           <p className="mt-2.5 text-sm leading-relaxed text-[#5E4266]">
             Big Wholesale &amp; Retail destination for Sarees, Maggam Works, Computer

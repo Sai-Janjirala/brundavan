@@ -43,7 +43,7 @@ export function HeroSection({ onShopNow }: HeroSectionProps) {
             <div className="mt-1 flex items-center gap-3">
               <span className="h-[1.5px] w-10 bg-[#8E0E4F] sm:w-16" />
               <span className="font-display text-lg font-semibold tracking-wider text-[#8E0E4F] italic sm:text-2xl">
-                Ladies Emporium
+                Saree Store
               </span>
               <span className="h-[1.5px] w-10 bg-[#8E0E4F] sm:w-16" />
             </div>

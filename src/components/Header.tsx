@@ -330,7 +330,7 @@ export function Header({
             <div className="flex items-center justify-between border-b border-[#EFE3D0] bg-[#4A0E5C] px-4 py-3 text-white">
               <div>
                 <p className="font-display text-lg font-bold">Brundavan Fashions</p>
-                <p className="text-[11px] text-[#F3C64F]">Ladies Emporium</p>
+                <p className="text-[11px] text-[#F3C64F]">Saree Store</p>
               </div>
               <button
                 type="button"

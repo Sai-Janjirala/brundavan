@@ -51,9 +51,26 @@ if (corsOrigins.length === 0) {
   corsOrigins.push('http://localhost:5173');
 }
 
+const PLACEHOLDER_PATTERN = /(replace-with|change[-_]?me|placeholder|<user>|xxxxx|^your[-_])/i;
+
+const mongoUri = (process.env.MONGODB_URI || '').trim() || (process.env.MONGO_URI || '').trim();
+if (!mongoUri) {
+  throw new ConfigError('Missing required environment variable: MONGODB_URI');
+}
+if (PLACEHOLDER_PATTERN.test(mongoUri)) {
+  throw new ConfigError(
+    'MONGODB_URI still contains placeholder credentials. Set a real MongoDB connection string in backend/.env.',
+  );
+}
+
 const jwtSecret = required('JWT_SECRET');
 if (jwtSecret.length < 32) {
   throw new ConfigError('JWT_SECRET must be at least 32 characters long');
+}
+if (PLACEHOLDER_PATTERN.test(jwtSecret)) {
+  throw new ConfigError(
+    'JWT_SECRET is still a placeholder value. Generate a random secret (at least 32 characters) for backend/.env.',
+  );
 }
 
 const cookieSameSite = (process.env.COOKIE_SAME_SITE || (isProd ? 'none' : 'lax'))
@@ -135,7 +152,7 @@ const config = {
   port: toNumber('PORT', 5000, { min: 1, max: 65535, integer: true }),
   trustProxy: isProd || process.env.RENDER === 'true' || toBool('TRUST_PROXY', false),
   corsOrigins,
-  mongoUri: required('MONGODB_URI'),
+  mongoUri,
   mongoDbName: (process.env.MONGODB_DB_NAME || '').trim() || undefined,
   jwt: {
     secret: jwtSecret,

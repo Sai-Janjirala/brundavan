@@ -25,7 +25,7 @@ export const env = {
 export const MAX_QTY_PER_ITEM = 10;
 
 export const FALLBACK_PAYMENT_SETTINGS = {
-  shippingFee: 79,
+  shippingFee: 0,
   freeShippingThreshold: 1999,
   codFee: 0,
 };

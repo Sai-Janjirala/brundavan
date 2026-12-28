@@ -85,7 +85,7 @@ export function BrandLogo({ compact = false }: { compact?: boolean }) {
               compact ? 'text-[10px]' : 'text-xs sm:text-sm'
             }`}
           >
-            Ladies Emporium
+            Saree Store
           </span>
           <span className="hidden h-[1px] w-5 bg-[#C2185B] sm:inline-block" />
         </div>
