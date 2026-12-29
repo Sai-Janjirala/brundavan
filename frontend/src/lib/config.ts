@@ -1,5 +1,13 @@
 function trimTrailingSlash(value: string): string {
-  return value.replace(/\/+$/, '');
+  return value.trim().replace(/\/+$/, '');
+}
+
+function normalizeApiBaseUrl(value: string): string {
+  const normalized = trimTrailingSlash(value);
+  if (!/^https?:\/\/[^\s/]+/i.test(normalized)) {
+    throw new Error('VITE_API_BASE_URL must be an absolute http(s) URL including /api.');
+  }
+  return normalized;
 }
 
 function digitsOnly(value: string): string {
@@ -9,7 +17,9 @@ function digitsOnly(value: string): string {
 const whatsappDigits = digitsOnly(import.meta.env.VITE_WHATSAPP_NUMBER || '919876543210');
 
 export const env = {
-  apiBaseUrl: trimTrailingSlash(import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'),
+  apiBaseUrl: normalizeApiBaseUrl(
+    import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : ''),
+  ),
   googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim(),
   razorpayKeyId: (import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim(),
   brandName: (import.meta.env.VITE_BRAND_NAME || 'Brundavan Fashions').trim(),

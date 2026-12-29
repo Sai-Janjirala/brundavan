@@ -317,3 +317,12 @@ The backend suites use `mongodb-memory-server`, so no external MongoDB is needed
 | Backend fails to start with `RAZORPAY_WEBHOOK_SECRET is required in production` | Add the Razorpay webhook signing secret to the production environment. Locally the endpoint returns `503` until a secret is set. |
 | Uploaded image is a placeholder | `IMAGE_STORAGE` is `mock` or Cloudinary credentials are missing; set both env and credentials, then restart. |
 | Admin login rejected | Confirm the admin was seeded with `ADMIN_PASSWORD` and that `ADMIN_EMAIL` is the email you are using. Re-running `npm run seed` resets the admin password to the configured value. |
+
+## Cloudflare Pages migration
+
+- Root directory: frontend; build command: npm run build; output directory: dist.
+- Set VITE_API_BASE_URL to the Render backend URL ending in /api (required at build).
+- For parity, set as applicable: VITE_BRAND_NAME, VITE_GOOGLE_CLIENT_ID, VITE_RAZORPAY_KEY_ID, VITE_STORE_ADDRESS, VITE_STORE_EMAIL, VITE_STORE_PHONE, VITE_WHATSAPP_NUMBER. VITE_ values are public; never put secrets in them.
+- In Render, append the exact `https://<project-name>.pages.dev` origin to the existing CORS_ORIGINS, comma-separated with no trailing slash. Keep Netlify until Pages is verified live, and retain the custom-domain origins.
+- Example: `CORS_ORIGINS=https://brundavan.netlify.app,https://<project-name>.pages.dev,https://brundavanfashions.in,https://www.brundavanfashions.in`
+- Replace the Pages placeholder with the assigned URL. public/_redirects supplies the SPA fallback.
