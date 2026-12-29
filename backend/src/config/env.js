@@ -188,6 +188,11 @@ if (nimbusPostPickupPincode && !/^[1-8]\d{5}$/.test(nimbusPostPickupPincode)) {
   throw new ConfigError('NIMBUSPOST_PICKUP_PINCODE must be a valid 6-digit Indian pincode');
 }
 
+const adminEmails = (process.env.ADMIN_EMAILS || '')
+  .split(',')
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);
+
 const nimbusPostWebhookSecret = (process.env.NIMBUSPOST_WEBHOOK_SECRET || '').trim();
 if (nimbusPostWebhookSecret && PLACEHOLDER_PATTERN.test(nimbusPostWebhookSecret)) {
   throw new ConfigError(
@@ -217,6 +222,7 @@ const config = {
     phone: (process.env.ADMIN_PHONE || '9876543210').trim(),
     password: process.env.ADMIN_PASSWORD || '',
   },
+  adminEmails,
   razorpay: {
     keyId: razorpayKeyId,
     keySecret: razorpayKeySecret,

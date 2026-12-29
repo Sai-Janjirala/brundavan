@@ -74,6 +74,7 @@ try {
   process.env.COD_FEE = '0';
   process.env.MAX_QTY_PER_ITEM = '10';
   process.env.ADMIN_EMAIL = 'seedadmin@test.local';
+  process.env.ADMIN_EMAILS = ' Promoted.Admin@Test.Local , otp.admin@test.local ';
   process.env.ADMIN_PHONE = '9000000001';
   process.env.ADMIN_PASSWORD = 'SeedAdmin@123';
   process.env.ADMIN_NAME = 'Seed Admin';
@@ -165,6 +166,65 @@ try {
   await check('admin guard blocks customer with 403', async () => {
     const res = await api('/api/admin/stats', { token: customerToken });
     assert.equal(res.status, 403);
+  });
+
+  await check('ADMIN_EMAILS promotes matching email on verified password login and JWT', async () => {
+    const email = 'promoted.admin@test.local';
+    const reg = await api('/api/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Promoted Admin',
+        email,
+        password: 'PromotedAdmin@123',
+        role: 'admin',
+      },
+    });
+    assert.equal(reg.status, 201);
+    assert.equal(reg.body.data.user.role, 'customer', 'client-supplied role must be ignored');
+
+    const login = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'Promoted.Admin@TEST.local', password: 'PromotedAdmin@123' },
+    });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    assert.equal(login.body.data.user.role, 'admin');
+
+    const jwtPayload = JSON.parse(
+      Buffer.from(login.body.data.token.split('.')[1], 'base64url').toString('utf8'),
+    );
+    assert.equal(jwtPayload.role, 'admin');
+
+    const persisted = await User.findOne({ email });
+    assert.equal(persisted.role, 'admin');
+
+    const stats = await api('/api/admin/stats', { token: login.body.data.token });
+    assert.equal(stats.status, 200);
+  });
+
+  await check('ADMIN_EMAILS promotes matching email on verified OTP login', async () => {
+    const phone = '9000000002';
+    await User.create({
+      name: 'OTP Admin',
+      email: 'otp.admin@test.local',
+      phone,
+      role: 'customer',
+      emailVerifiedAt: new Date(),
+      phoneVerifiedAt: new Date(),
+    });
+
+    const sent = await api('/api/auth/otp/send', { method: 'POST', body: { phone } });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.ok(sent.body.data.devOtp);
+
+    const verified = await api('/api/auth/otp/verify', {
+      method: 'POST',
+      body: { phone, otp: sent.body.data.devOtp },
+    });
+    assert.equal(verified.status, 200, JSON.stringify(verified.body));
+    assert.equal(verified.body.data.user.role, 'admin');
+
+    const persisted = await User.findOne({ phone });
+    assert.equal(persisted.role, 'admin');
   });
 
   await check('create categories, reject duplicate name, prevent delete with products later', async () => {

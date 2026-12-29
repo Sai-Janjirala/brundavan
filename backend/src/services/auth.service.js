@@ -1,3 +1,4 @@
+import config from '../config/env.js';
 import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import { normalizePhone } from '../utils/phone.js';
@@ -7,6 +8,17 @@ import { verifyOtp } from './otp.service.js';
 import { serializeUser } from './user.service.js';
 
 const DEFAULT_OTP_NAME = 'Brundavan Customer';
+
+function isAdminEmail(email) {
+  const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  return Boolean(normalized) && config.adminEmails.includes(normalized);
+}
+
+function applyAdminEmailRole(user, email = user?.email) {
+  if (!user || user.role === 'admin' || !isAdminEmail(email)) return false;
+  user.role = 'admin';
+  return true;
+}
 
 function authResult(user) {
   return {
@@ -81,6 +93,7 @@ export async function loginWithEmail({ email, password }) {
 
   ensureActive(user);
 
+  applyAdminEmailRole(user, normalizedEmail);
   user.lastLoginAt = new Date();
   await user.save({ validateBeforeSave: false });
 
@@ -94,6 +107,7 @@ export async function loginWithGoogle({ idToken }) {
   let user = await User.findOne({ googleId: profile.googleId });
   if (user) {
     ensureActive(user);
+    applyAdminEmailRole(user, profile.email);
     if (!user.emailVerifiedAt) user.emailVerifiedAt = now;
     if (!user.avatarUrl && profile.avatarUrl) user.avatarUrl = profile.avatarUrl;
     user.lastLoginAt = now;
@@ -108,6 +122,7 @@ export async function loginWithGoogle({ idToken }) {
       throw ApiError.conflict('This email is already linked to a different Google account.');
     }
     user.googleId = profile.googleId;
+    applyAdminEmailRole(user, profile.email);
     if (!user.emailVerifiedAt) user.emailVerifiedAt = now;
     if (!user.avatarUrl && profile.avatarUrl) user.avatarUrl = profile.avatarUrl;
     user.lastLoginAt = now;
@@ -122,7 +137,7 @@ export async function loginWithGoogle({ idToken }) {
       googleId: profile.googleId,
       emailVerifiedAt: now,
       avatarUrl: profile.avatarUrl || '',
-      role: 'customer',
+      role: isAdminEmail(profile.email) ? 'admin' : 'customer',
       lastLoginAt: now,
     });
     return authResult(user);
@@ -170,6 +185,7 @@ export async function loginWithPhoneOtp({ phone, otp, name }) {
 
   if (!created) {
     ensureActive(user);
+    applyAdminEmailRole(user);
     if (!user.phoneVerifiedAt) user.phoneVerifiedAt = verifiedAt;
     user.lastLoginAt = now;
     await user.save();
