@@ -144,6 +144,12 @@ Full annotations live in [`backend/.env.example`](backend/.env.example). Key var
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD`, `SEED_DEMO_DATA` | Seeding configuration. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Required in production. Test keys work locally. |
 | `RAZORPAY_WEBHOOK_SECRET` | Required in production. Verifies `X-Razorpay-Signature` on `POST /api/payments/webhook`; copy the secret from the Razorpay Dashboard webhook configuration. |
+| `NIMBUSPOST_API_KEY`, `NIMBUSPOST_API_SECRET` | Required in production. NimbusPost Dashboard API credentials, sent server-side as `x-api-key` / `x-api-secret`. Never expose these to the frontend. Leave both blank to disable shipping endpoints in development. |
+| `NIMBUSPOST_WAREHOUSE_NAME` | Required in production. Exact name of the registered warehouse (NimbusPost → Warehouses). Warehouse ID is resolved automatically via `GET /warehouses`. |
+| `NIMBUSPOST_PICKUP_PINCODE` | Optional origin pincode for rate lookups. Falls back to the registered warehouse pincode (`506002` for `brundavan fashions`). |
+| `NIMBUSPOST_BASE_URL`, `NIMBUSPOST_DEFAULT_*` | Optional API base URL (default `https://api-v2.nimbuspost.com/v2`) and default parcel weight/dimensions used when not specified on a request. |
+| `NIMBUSPOST_TRACKING_CACHE_MINUTES` | Optional freshness window for saved tracking status (default `5`; `0` disables cached tracking responses). |
+| `NIMBUSPOST_WEBHOOK_SECRET` | Optional HMAC-SHA256 secret for `POST /api/shipping/webhook/nimbuspost`, sent as `x-nimbuspost-signature`. Endpoint returns 503 when unset. |
 | `GOOGLE_CLIENT_ID` | Google OAuth Web Client ID; must match the frontend value. Leave blank to disable Google sign-in. |
 | `IMAGE_STORAGE` | `mock` (development placeholders) or `cloudinary`. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER` | Required when `IMAGE_STORAGE=cloudinary`. `CLOUDINARY_FOLDER` is the base folder (default `brundavan`); uploads go to `<folder>/products` and `<folder>/categories`. |
@@ -155,7 +161,7 @@ Full annotations live in [`backend/.env.example`](backend/.env.example). Key var
 | `DEFAULT_LOW_STOCK_THRESHOLD`, `MAX_QTY_PER_ITEM`, `MAX_UPLOAD_SIZE_MB` | Inventory and upload limits (defaults: 5, 10, 5 MB). |
 | `RATE_LIMIT_*`, `AUTH_RATE_LIMIT_MAX`, `OTP_*_RATE_LIMIT_MAX`, `PAYMENT_RATE_LIMIT_MAX` | Per-IP request limits. |
 
-Production startup fails fast if required values are missing or insecure: `MONGODB_URI`, `JWT_SECRET` (< 32 chars), `CORS_ORIGINS`, Razorpay keys and webhook secret, real OTP provider, Cloudinary keys when selected, or `DEV_MOCK_OTP=true`.
+Production startup fails fast if required values are missing or insecure: `MONGODB_URI`, `JWT_SECRET` (< 32 chars), `CORS_ORIGINS`, Razorpay keys and webhook secret, NimbusPost API key/secret and warehouse name, real OTP provider, Cloudinary keys when selected, or `DEV_MOCK_OTP=true`.
 
 ### Frontend (`frontend/.env`)
 
@@ -183,7 +189,9 @@ Stock is managed through `PATCH /api/admin/products/:id/stock` using `restock`, 
 ## Business Rules
 
 - Amounts are stored in whole INR rupees; Razorpay orders are created in paise.
-- Shipping: `SHIPPING_FEE` (default 79) applies below `FREE_SHIPPING_THRESHOLD` (default 1999); `COD_FEE` defaults to 0. The frontend reads these from `GET /api/payments/config`.
+- Shipping: `SHIPPING_FEE` (default 79) applies below `FREE_SHIPPING_THRESHOLD` (default 1999); `COD_FEE` defaults to 0. The frontend reads these from `GET /api/payments/config`. NimbusPost is used for courier serviceability/rates, admin shipment booking, and AWB tracking; the NimbusPost API key/secret stay on the backend only.
+- Admin shipment booking (`POST /api/admin/orders/:id/shipment`) supports prepaid and COD orders, resolves the configured warehouse with a 5-minute cache that never stores failed lookups, saves AWB/tracking number, courier, tracking URL, and NimbusPost order ID on `order.tracking` **before** fetching the label, and rejects cancelled/delivered orders, unpaid online orders, failed/refunded/partially refunded payments, orders that already have a shipment (`409 SHIPMENT_EXISTS`), and concurrent double-taps (`409 SHIPMENT_IN_PROGRESS`). If label download fails after booking, the booking remains saved with `labelPending: true`; retry with `POST /api/admin/orders/:id/shipment/label` without re-booking. Prepaid shipments always send `order_collectable_amount: 0`; COD shipments send the validated payable total after discounts. It does not auto-advance order status.
+- Tracking (`GET /api/shipping/track/:awb`) saves normalized status/events and `order.tracking.lastSyncedAt`, serves cached tracking within `NIMBUSPOST_TRACKING_CACHE_MINUTES`, and `POST /api/shipping/webhook/nimbuspost` updates saved tracking after HMAC signature verification.
 - COD orders reserve/deduct stock atomically when placed. Razorpay orders deduct stock only after browser verification (`POST /api/payments/verify`) or a verified webhook (`POST /api/payments/webhook`) settles payment; both paths are idempotent and write stock audit logs inside MongoDB transactions.
 - Order statuses: `Placed → Packed → Shipped → Delivered`, or `Cancelled` per allowed transitions. Payment statuses: `Pending`, `Paid`, `Failed`, `Refunded`. Cancelling restores stock when it was reserved; cancelling a paid order marks payment `Refunded` (staff must process the actual Razorpay refund in the Razorpay dashboard or arrange a COD refund). COD `Delivered` marks payment `Paid`.
 - If a Razorpay payment is verified or captured after its order was cancelled or while stock is unavailable, the API attempts an automatic Razorpay refund. If the gateway refund succeeds, the order is marked `Refunded`; if the gateway refund fails, the order is kept `Paid` with a manual refund-pending note. An extra payment captured on an already-paid order is also auto-refunded without touching stock.
@@ -204,7 +212,8 @@ Base path: `/api`. Responses use `{ success, message, data }`; errors use `{ suc
 | Account | `GET/POST /api/users/addresses`, `PUT/DELETE /api/users/addresses/:addressId` |
 | Orders | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` |
 | Payments | `GET /api/payments/config`, `POST /api/payments/verify` (protected), `POST /api/payments/webhook` (Razorpay signature-verified, no bearer auth) |
-| Admin | `GET /api/admin/stats`, `POST /api/admin/uploads`, `/api/admin/categories` CRUD, `/api/admin/products` CRUD + `PATCH /:id/stock`, `/api/admin/orders` list/detail + `PATCH /:id/status`, `GET /api/admin/inventory-logs` |
+| Shipping | `GET /api/shipping/serviceability` / `GET /api/shipping/rates` (query `pincode`, optional `weightGrams`, `lengthCm`, `widthCm`, `heightCm`, `paymentMethod=prepaid|cod`, `orderAmount`), `GET /api/shipping/track/:awb`, `POST /api/shipping/webhook/nimbuspost` (HMAC signature-verified) |
+| Admin | `GET /api/admin/stats`, `POST /api/admin/uploads`, `/api/admin/categories` CRUD, `/api/admin/products` CRUD + `PATCH /:id/stock`, `/api/admin/orders` list/detail + `PATCH /:id/status` + `POST /:id/shipment` + `POST /:id/shipment/label`, `GET /api/admin/shipping/status`, `GET /api/admin/inventory-logs` |
 
 Checkout flow: create order via `POST /api/orders` (body includes `items`, `shippingAddress`, `paymentMethod`, optional `customerNote`, optional `idempotencyKey`). For Razorpay, open Razorpay Checkout with the returned payment payload, then submit the result to `POST /api/payments/verify`. The Razorpay webhook (`payment.captured` / `order.paid`) settles the order server-side if the browser closes before verification; whichever path runs first wins and the other is a no-op. For COD the order is confirmed immediately.
 
@@ -219,6 +228,7 @@ The repository includes a Render Blueprint at [`render.yaml`](render.yaml) that 
 3. Fill in every `sync: false` variable in the Render dashboard:
    - `MONGODB_URI`, `CORS_ORIGINS` (for example `https://your-app.vercel.app`, no trailing slash)
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
+   - `NIMBUSPOST_API_KEY`, `NIMBUSPOST_API_SECRET`, `NIMBUSPOST_WAREHOUSE_NAME`, `NIMBUSPOST_PICKUP_PINCODE` (optional if the warehouse has a pincode), `NIMBUSPOST_WEBHOOK_SECRET` (optional, only if using the shipping webhook)
    - `GOOGLE_CLIENT_ID` (optional)
    - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
    - `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` (template must contain `{{OTP}}`), optionally change `MSG91_SENDER_ID`
@@ -256,6 +266,8 @@ Render's free plan spins down after inactivity, which adds a cold-start delay on
 - [ ] Real OTP provider configured with an approved SMS template, `DEV_MOCK_OTP=false`, OTP send verified on a real Indian mobile number.
 - [ ] Razorpay live keys and webhook secret installed; webhook URL configured for `payment.captured` + `order.paid` and a test delivery succeeds; small live test order completed and verified; refund process agreed for paid cancellations.
 - [ ] Cloudinary credentials set; product/category uploads and deletions work; assets land under `brundavan/products` and `brundavan/categories`.
+- [ ] NimbusPost API key/secret and registered warehouse name set; serviceability/rates return couriers, a test order shipment returns AWB/courier/label URL and saves them on the order, and AWB tracking works.
+- [ ] NimbusPost wallet has sufficient balance for shipment booking; keep warehouse name/pickup pincode in sync with the NimbusPost dashboard.
 - [ ] Google OAuth client configured for the production domain (if used); `VITE_GOOGLE_CLIENT_ID` and backend `GOOGLE_CLIENT_ID` match.
 - [ ] `CORS_ORIGINS` contains only production frontend origins; cookie settings (`none` + secure) verified for cross-site auth.
 - [ ] Store contact/WhatsApp details and shipping/COD rules reviewed in env.

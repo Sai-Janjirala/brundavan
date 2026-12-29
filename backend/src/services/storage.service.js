@@ -40,7 +40,10 @@ export async function uploadImageToStorage({ buffer, folder = 'products' }) {
       },
       (error, result) => {
         if (error || !result) {
-          console.error('[storage] Cloudinary upload failed:', error);
+          console.error(
+            '[storage] Cloudinary upload failed:',
+            error?.message || error?.http_code || 'unknown error',
+          );
           return reject(ApiError.badGateway('Image upload failed. Please try again.'));
         }
         return resolve({

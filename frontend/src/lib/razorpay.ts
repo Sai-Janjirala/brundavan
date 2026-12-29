@@ -37,6 +37,47 @@ declare global {
 }
 
 const SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
+const SCRIPT_TIMEOUT_MS = 15000;
+let scriptLoadPromise: Promise<void> | null = null;
+
+function injectRazorpayScript(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    let settled = false;
+
+    const finish = (callback: () => void) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      callback();
+    };
+
+    const fail = () => {
+      script.remove();
+      reject(
+        new Error(
+          'Could not load the Razorpay checkout. Please disable ad blockers or check your connection and try again.',
+        ),
+      );
+    };
+
+    const timer = window.setTimeout(() => finish(fail), SCRIPT_TIMEOUT_MS);
+
+    script.src = SCRIPT_URL;
+    script.async = true;
+    script.onload = () => {
+      finish(() => {
+        if (window.Razorpay) resolve();
+        else {
+          script.remove();
+          reject(new Error('Could not load the Razorpay checkout. Please try again.'));
+        }
+      });
+    };
+    script.onerror = () => finish(fail);
+    document.body.appendChild(script);
+  });
+}
 
 export function loadRazorpayScript(): Promise<void> {
   if (typeof window === 'undefined') {
@@ -44,29 +85,13 @@ export function loadRazorpayScript(): Promise<void> {
   }
   if (window.Razorpay) return Promise.resolve();
 
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_URL}"]`);
-    if (existing) {
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener(
-        'error',
-        () => reject(new Error('Could not load the Razorpay checkout. Please try again.')),
-        { once: true },
-      );
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = SCRIPT_URL;
-    script.async = true;
-    script.onload = () => {
-      if (window.Razorpay) resolve();
-      else reject(new Error('Could not load the Razorpay checkout. Please try again.'));
-    };
-    script.onerror = () =>
-      reject(new Error('Could not load the Razorpay checkout. Check your connection and try again.'));
-    document.body.appendChild(script);
-  });
+  if (!scriptLoadPromise) {
+    scriptLoadPromise = injectRazorpayScript().catch((error) => {
+      scriptLoadPromise = null;
+      throw error;
+    });
+  }
+  return scriptLoadPromise;
 }
 
 export interface OpenRazorpayParams {

@@ -206,7 +206,10 @@ async function seedDemoProducts() {
   if (String(process.env.SEED_DEMO_DATA || '').toLowerCase() !== 'true') {
     return { created: 0, skipped: true, reason: 'SEED_DEMO_DATA is not enabled' };
   }
-  if ((await Product.countDocuments()) > 0) {
+
+  const demoSkus = DEMO_PRODUCTS.map((demo) => demo.sku);
+  const existingDemoCount = await Product.countDocuments({ sku: { $in: demoSkus } });
+  if (existingDemoCount === demoSkus.length) {
     return { created: 0, skipped: true, reason: 'products already exist' };
   }
 

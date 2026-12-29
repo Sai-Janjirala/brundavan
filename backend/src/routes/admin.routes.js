@@ -4,6 +4,7 @@ import * as adminController from '../controllers/admin.controller.js';
 import * as categoryController from '../controllers/category.controller.js';
 import * as orderController from '../controllers/order.controller.js';
 import * as productController from '../controllers/product.controller.js';
+import * as shippingController from '../controllers/shipping.controller.js';
 import * as uploadController from '../controllers/upload.controller.js';
 import { adminOnly } from '../middleware/admin.middleware.js';
 import { protect } from '../middleware/auth.middleware.js';
@@ -28,6 +29,7 @@ import {
   statsQueryValidator,
   updateProductValidator,
 } from '../validators/product.validator.js';
+import { createShipmentValidator } from '../validators/shipping.validator.js';
 
 const router = Router();
 
@@ -82,6 +84,8 @@ router.patch(
   productController.adjustStock,
 );
 
+router.get('/shipping/status', shippingController.getShippingStatus);
+
 router.get('/orders', adminListOrdersValidator, validate, orderController.adminListOrders);
 router.get('/orders/:id', orderIdValidator, validate, orderController.adminGetOrder);
 router.patch(
@@ -90,6 +94,19 @@ router.patch(
   updateOrderStatusValidator,
   validate,
   orderController.adminUpdateOrderStatus,
+);
+router.post(
+  '/orders/:id/shipment',
+  orderIdValidator,
+  createShipmentValidator,
+  validate,
+  shippingController.adminCreateOrderShipment,
+);
+router.post(
+  '/orders/:id/shipment/label',
+  orderIdValidator,
+  validate,
+  shippingController.adminRetryOrderLabel,
 );
 
 export default router;

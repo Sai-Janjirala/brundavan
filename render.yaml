@@ -40,6 +40,30 @@ services:
       # Razorpay Dashboard -> Webhooks signing secret (payment.captured + order.paid)
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
+      # NimbusPost shipping (API key + secret, registered warehouse name)
+      - key: NIMBUSPOST_API_KEY
+        sync: false
+      - key: NIMBUSPOST_API_SECRET
+        sync: false
+      - key: NIMBUSPOST_WAREHOUSE_NAME
+        value: "brundavan fashions"
+      - key: NIMBUSPOST_PICKUP_PINCODE
+        sync: false
+      - key: NIMBUSPOST_BASE_URL
+        value: https://api-v2.nimbuspost.com/v2
+      - key: NIMBUSPOST_DEFAULT_WEIGHT_GRAMS
+        value: "500"
+      - key: NIMBUSPOST_DEFAULT_LENGTH_CM
+        value: "30"
+      - key: NIMBUSPOST_DEFAULT_WIDTH_CM
+        value: "25"
+      - key: NIMBUSPOST_DEFAULT_HEIGHT_CM
+        value: "5"
+      - key: NIMBUSPOST_TRACKING_CACHE_MINUTES
+        value: "5"
+      # Optional: shared secret for POST /api/shipping/webhook/nimbuspost
+      - key: NIMBUSPOST_WEBHOOK_SECRET
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: IMAGE_STORAGE

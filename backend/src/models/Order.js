@@ -143,6 +143,16 @@ const shippingAddressSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const trackingEventSchema = new mongoose.Schema(
+  {
+    status: { type: String, trim: true, maxlength: 120, default: '' },
+    location: { type: String, trim: true, maxlength: 120, default: '' },
+    message: { type: String, trim: true, maxlength: 300, default: '' },
+    at: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
 const statusHistorySchema = new mongoose.Schema(
   {
     status: {
@@ -242,6 +252,17 @@ const orderSchema = new mongoose.Schema(
       },
       default: 'Pending',
     },
+    refundStatus: {
+      type: String,
+      enum: {
+        values: ['none', 'partial', 'full'],
+        message: '{VALUE} is not a valid refund status',
+      },
+    },
+    refundedAmount: {
+      type: Number,
+      min: [0, 'Refunded amount cannot be negative'],
+    },
     razorpay: {
       orderId: { type: String, trim: true },
       paymentId: { type: String, trim: true },
@@ -276,9 +297,33 @@ const orderSchema = new mongoose.Schema(
       default: null,
     },
     tracking: {
+      provider: { type: String, trim: true, maxlength: 40 },
       courier: { type: String, trim: true, maxlength: 80 },
+      courierId: { type: String, trim: true, maxlength: 80 },
       trackingNumber: { type: String, trim: true, maxlength: 80 },
       trackingUrl: { type: String, trim: true, maxlength: 500 },
+      awb: { type: String, trim: true, maxlength: 80 },
+      labelUrl: { type: String, trim: true, maxlength: 1500 },
+      providerOrderId: { type: String, trim: true, maxlength: 120 },
+      shipmentStatus: { type: String, trim: true, maxlength: 120 },
+      statusCode: { type: String, trim: true, maxlength: 40 },
+      lastLocation: { type: String, trim: true, maxlength: 120 },
+      lastMessage: { type: String, trim: true, maxlength: 300 },
+      events: { type: [trackingEventSchema], default: undefined },
+      bookingStatus: {
+        type: String,
+        trim: true,
+        enum: {
+          values: ['booking', 'booked'],
+          message: '{VALUE} is not a valid shipment booking status',
+        },
+      },
+      bookingLockedAt: { type: Date, default: null },
+      labelPending: { type: Boolean, default: false },
+      labelError: { type: String, trim: true, maxlength: 300 },
+      estimatedDeliveryDate: { type: Date, default: null },
+      bookedAt: { type: Date, default: null },
+      lastSyncedAt: { type: Date, default: null },
     },
     customerNote: {
       type: String,
@@ -345,6 +390,14 @@ orderSchema.index(
     name: 'order_idempotency_key_unique',
     unique: true,
     partialFilterExpression: { idempotencyKey: { $type: 'string' } },
+  },
+);
+orderSchema.index(
+  { 'tracking.awb': 1 },
+  {
+    name: 'order_tracking_awb_unique',
+    unique: true,
+    partialFilterExpression: { 'tracking.awb': { $type: 'string' } },
   },
 );
 

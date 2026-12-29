@@ -146,6 +146,52 @@ if (otpProvider === 'twilio') {
   }
 }
 
+const nimbusPostApiKey = (process.env.NIMBUSPOST_API_KEY || '').trim();
+const nimbusPostApiSecret = (process.env.NIMBUSPOST_API_SECRET || '').trim();
+const nimbusPostWarehouseName = (process.env.NIMBUSPOST_WAREHOUSE_NAME || '').trim();
+
+if (Boolean(nimbusPostApiKey) !== Boolean(nimbusPostApiSecret)) {
+  throw new ConfigError('NIMBUSPOST_API_KEY and NIMBUSPOST_API_SECRET must both be set');
+}
+if (nimbusPostApiKey && PLACEHOLDER_PATTERN.test(nimbusPostApiKey)) {
+  throw new ConfigError('NIMBUSPOST_API_KEY is still a placeholder value. Set the real key in backend/.env.');
+}
+if (nimbusPostApiSecret && PLACEHOLDER_PATTERN.test(nimbusPostApiSecret)) {
+  throw new ConfigError(
+    'NIMBUSPOST_API_SECRET is still a placeholder value. Set the real secret in backend/.env.',
+  );
+}
+if (nimbusPostWarehouseName && PLACEHOLDER_PATTERN.test(nimbusPostWarehouseName)) {
+  throw new ConfigError(
+    'NIMBUSPOST_WAREHOUSE_NAME is still a placeholder value. Set the registered warehouse name in backend/.env.',
+  );
+}
+if (isProd && (!nimbusPostApiKey || !nimbusPostApiSecret)) {
+  throw new ConfigError('NIMBUSPOST_API_KEY and NIMBUSPOST_API_SECRET are required in production');
+}
+if (isProd && !nimbusPostWarehouseName) {
+  throw new ConfigError('NIMBUSPOST_WAREHOUSE_NAME is required in production');
+}
+
+const nimbusPostBaseUrl = (process.env.NIMBUSPOST_BASE_URL || 'https://api-v2.nimbuspost.com/v2')
+  .trim()
+  .replace(/\/+$/, '');
+if (!/^https?:\/\/\S+$/i.test(nimbusPostBaseUrl)) {
+  throw new ConfigError('NIMBUSPOST_BASE_URL must be a valid http(s) URL');
+}
+
+const nimbusPostPickupPincode = (process.env.NIMBUSPOST_PICKUP_PINCODE || '').trim();
+if (nimbusPostPickupPincode && !/^[1-8]\d{5}$/.test(nimbusPostPickupPincode)) {
+  throw new ConfigError('NIMBUSPOST_PICKUP_PINCODE must be a valid 6-digit Indian pincode');
+}
+
+const nimbusPostWebhookSecret = (process.env.NIMBUSPOST_WEBHOOK_SECRET || '').trim();
+if (nimbusPostWebhookSecret && PLACEHOLDER_PATTERN.test(nimbusPostWebhookSecret)) {
+  throw new ConfigError(
+    'NIMBUSPOST_WEBHOOK_SECRET is still a placeholder value. Set the real webhook secret in backend/.env.',
+  );
+}
+
 const config = {
   nodeEnv,
   isProd,
@@ -172,6 +218,25 @@ const config = {
     keyId: razorpayKeyId,
     keySecret: razorpayKeySecret,
     webhookSecret: razorpayWebhookSecret,
+  },
+  nimbuspost: {
+    apiKey: nimbusPostApiKey,
+    apiSecret: nimbusPostApiSecret,
+    warehouseName: nimbusPostWarehouseName,
+    pickupPincode: nimbusPostPickupPincode,
+    baseUrl: nimbusPostBaseUrl,
+    webhookSecret: nimbusPostWebhookSecret,
+    trackingCacheMinutes: toNumber('NIMBUSPOST_TRACKING_CACHE_MINUTES', 5, {
+      min: 0,
+      max: 60,
+    }),
+    defaultWeightGrams: toNumber('NIMBUSPOST_DEFAULT_WEIGHT_GRAMS', 500, {
+      min: 1,
+      max: 50000,
+    }),
+    defaultLengthCm: toNumber('NIMBUSPOST_DEFAULT_LENGTH_CM', 30, { min: 0.1, max: 200 }),
+    defaultWidthCm: toNumber('NIMBUSPOST_DEFAULT_WIDTH_CM', 25, { min: 0.1, max: 200 }),
+    defaultHeightCm: toNumber('NIMBUSPOST_DEFAULT_HEIGHT_CM', 5, { min: 0.1, max: 200 }),
   },
   google: {
     clientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),

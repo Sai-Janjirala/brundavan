@@ -1,6 +1,8 @@
 import app from './app.js';
+import { isCloudinaryConfigured } from './config/cloudinary.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import config from './config/env.js';
+import { getNimbusPostStatus } from './config/nimbuspost.js';
 
 let server = null;
 let shuttingDown = false;
@@ -10,12 +12,26 @@ async function start() {
     await connectDB();
 
     server = app.listen(config.port, () => {
+      const shipping = getNimbusPostStatus();
+      let shippingSummary;
+      if (!shipping.configured) {
+        shippingSummary = 'disabled (NIMBUSPOST_API_KEY / NIMBUSPOST_API_SECRET missing)';
+      } else if (!shipping.warehouseConfigured) {
+        shippingSummary = 'credentials loaded, NIMBUSPOST_WAREHOUSE_NAME missing';
+      } else {
+        shippingSummary = `enabled (warehouse: ${shipping.warehouseName})`;
+      }
+      const storageSummary = isCloudinaryConfigured()
+        ? 'cloudinary (configured)'
+        : config.imageStorage;
+
       console.log(
         `[server] Brundavan Fashions API listening on port ${config.port} (${config.nodeEnv})`,
       );
       console.log(
-        `[server] OTP provider: ${config.otp.provider}${config.otp.devMode ? ' (dev OTP enabled)' : ''} | Image storage: ${config.imageStorage} | Google sign-in: ${config.google.clientId ? 'enabled' : 'disabled'}`,
+        `[server] OTP provider: ${config.otp.provider}${config.otp.devMode ? ' (dev OTP enabled)' : ''} | Image storage: ${storageSummary} | Google sign-in: ${config.google.clientId ? 'enabled' : 'disabled'}`,
       );
+      console.log(`[server] NimbusPost shipping: ${shippingSummary}`);
     });
 
     server.on('error', (error) => {

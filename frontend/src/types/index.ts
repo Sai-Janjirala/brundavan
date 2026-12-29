@@ -213,9 +213,18 @@ export interface StatusHistoryEntry {
 }
 
 export interface OrderTracking {
+  provider?: string;
   courier?: string;
+  courierId?: string;
   trackingNumber?: string;
   trackingUrl?: string;
+  awb?: string;
+  labelUrl?: string;
+  providerOrderId?: string;
+  shipmentStatus?: string;
+  estimatedDeliveryDate?: string | null;
+  bookedAt?: string | null;
+  lastSyncedAt?: string | null;
 }
 
 export interface Order {

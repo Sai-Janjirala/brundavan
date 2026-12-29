@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import morgan from 'morgan';
 
 import config from './config/env.js';
+import { getNimbusPostStatus } from './config/nimbuspost.js';
 import { globalLimiter } from './middleware/rateLimit.middleware.js';
 import sanitizeBody from './middleware/sanitize.middleware.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
@@ -61,6 +62,7 @@ app.use(cookieParser());
 app.use(sanitizeBody);
 
 function healthCheck(_req, res) {
+  const shipping = getNimbusPostStatus();
   return res.status(200).json({
     success: true,
     message: 'OK',
@@ -69,6 +71,11 @@ function healthCheck(_req, res) {
       uptimeSeconds: Math.round(process.uptime()),
       environment: config.nodeEnv,
       db: DB_STATES[mongoose.connection.readyState] || 'unknown',
+      shipping: {
+        provider: 'nimbuspost',
+        configured: shipping.configured,
+        warehouseConfigured: shipping.warehouseConfigured,
+      },
       timestamp: new Date().toISOString(),
     },
   });
@@ -89,6 +96,7 @@ app.get('/', (_req, res) => {
         products: '/api/products',
         orders: '/api/orders',
         payments: '/api/payments',
+        shipping: '/api/shipping',
         users: '/api/users',
         admin: '/api/admin',
       },
