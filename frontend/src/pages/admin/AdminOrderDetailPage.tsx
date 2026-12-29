@@ -249,8 +249,14 @@ export function AdminOrderDetailPage() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 to-gold-100 text-[9px] font-bold text-plum-700">
-                        Brundavan
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 to-gold-100 p-2">
+                        <img
+                          src="/images/logo-mark.png"
+                          alt=""
+                          width={320}
+                          height={260}
+                          className="h-auto w-12 opacity-85"
+                        />
                       </div>
                     )}
                   </Link>

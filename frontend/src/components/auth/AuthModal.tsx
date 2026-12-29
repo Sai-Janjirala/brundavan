@@ -308,6 +308,15 @@ export function AuthModal() {
       subtitle={subtitle}
       size="sm"
     >
+      <div className="mb-5 flex justify-center">
+        <img
+          src="/images/logo-lockup.png"
+          alt={env.brandName}
+          width={360}
+          height={367}
+          className="h-auto w-28 sm:w-36"
+        />
+      </div>
       <ErrorBanner message={formError} />
 
       {mode === 'login' ? (
