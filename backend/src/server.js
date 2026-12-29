@@ -3,6 +3,7 @@ import { isCloudinaryConfigured } from './config/cloudinary.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import config from './config/env.js';
 import { getNimbusPostStatus } from './config/nimbuspost.js';
+import { removeLegacySeededCatalog } from './services/seedCleanup.service.js';
 
 let server = null;
 let shuttingDown = false;
@@ -10,6 +11,15 @@ let shuttingDown = false;
 async function start() {
   try {
     await connectDB();
+
+    if (config.isProd) {
+      const cleanup = await removeLegacySeededCatalog();
+      if (cleanup.removedProducts > 0 || cleanup.removedCategories > 0) {
+        console.log(
+          `[server] Removed legacy seeded catalog data (${cleanup.removedProducts} demo products, ${cleanup.removedCategories} seeded categories)`,
+        );
+      }
+    }
 
     server = app.listen(config.port, () => {
       const shipping = getNimbusPostStatus();
