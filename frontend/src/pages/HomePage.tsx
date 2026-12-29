@@ -121,6 +121,11 @@ export function HomePage() {
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Warangal&apos;s beloved saree boutique
             </p>
+            <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-plum-800 via-plum-700 to-rani-600 px-4 py-2 text-sm font-bold text-gold-200 shadow-md ring-1 ring-gold-400/60 sm:text-base">
+              <span style={{ fontFamily: 'var(--font-telugu)' }}>
+                అందం మీది — ఫ్యాషన్ మాది
+              </span>
+            </div>
             <h1 className="mt-4 font-display text-4xl leading-[1.08] font-bold text-plum-950 sm:text-5xl lg:text-6xl">
               Drape yourself in{' '}
               <span className="relative inline-block text-plum-700">
@@ -131,7 +136,13 @@ export function HomePage() {
                 />
               </span>
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-plum-600 sm:text-lg">
+            <p
+              className="mt-4 text-base font-bold text-rani-600 sm:text-lg"
+              style={{ fontFamily: 'var(--font-telugu)' }}
+            >
+              పట్టు చీరల అందం... ప్రతి పండుగకు బృందావనం!
+            </p>
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-plum-600 sm:text-lg">
               From lustrous Kanjeevaram silks to breezy handloom cottons — each saree at Brundavan
               Fashions is handpicked for its weave, colour and craft, then delivered straight to
               your doorstep.
@@ -346,9 +357,21 @@ export function HomePage() {
             <p className="text-[11px] font-bold tracking-[0.2em] text-gold-300 uppercase">
               Our story
             </p>
-            <h2 className="mt-2 font-display text-3xl leading-tight font-bold text-cream-50 sm:text-4xl">
+            <p
+              className="mt-2 inline-block rounded-xl bg-white/10 px-4 py-2 text-base font-bold text-gold-300 ring-1 ring-gold-400/40 sm:text-lg"
+              style={{ fontFamily: 'var(--font-telugu)' }}
+            >
+              కట్టుకున్న ప్రతి చీరలో... తెలుగు సంప్రదాయపు సొగసు!
+            </p>
+            <h2 className="mt-3 font-display text-3xl leading-tight font-bold text-cream-50 sm:text-4xl">
               A little loom, a lot of love — straight from Warangal &amp; Hanamkonda
             </h2>
+            <p
+              className="mt-2 text-sm font-semibold text-gold-200/90"
+              style={{ fontFamily: 'var(--font-telugu)' }}
+            >
+              సంస్కృతికి, సంప్రదాయానికి ప్రతిరూపం — మన బృందావన్ ఫ్యాషన్స్
+            </p>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-cream-200/80 sm:text-base">
               At Chowrastha in both Warangal and Hanamkonda, Brundavan Fashions began as a family
               boutique with a simple belief: every woman deserves a saree that feels as special as
