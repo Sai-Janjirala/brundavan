@@ -21,6 +21,10 @@ export async function getDashboardStats(days = 30) {
     Math.floor((now.getTime() + IST_OFFSET_MINUTES * 60000) / DAY_MS) * DAY_MS -
       IST_OFFSET_MINUTES * 60000,
   );
+  const istNow = new Date(now.getTime() + IST_OFFSET_MINUTES * 60000);
+  const startOfMonthIst = new Date(
+    Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), 1) - IST_OFFSET_MINUTES * 60000,
+  );
   const rangeStart = new Date(startOfTodayIst.getTime() - (rangeDays - 1) * DAY_MS);
 
   const [
@@ -31,11 +35,13 @@ export async function getDashboardStats(days = 30) {
     categoryRows,
     topProductRows,
     lowStockDocs,
+    lowStockSareeDocs,
     recentOrders,
     customersCount,
     productsCount,
     activeProductsCount,
     lowStockCount,
+    lowStockSareeCount,
     outOfStockCount,
   ] = await Promise.all([
     Order.aggregate([
@@ -68,6 +74,26 @@ export async function getDashboardStats(days = 30) {
                 0,
               ],
             },
+          },
+          revenueThisMonth: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$paymentStatus', 'Paid'] },
+                    { $gte: ['$createdAt', startOfMonthIst] },
+                  ],
+                },
+                '$totalAmount',
+                0,
+              ],
+            },
+          },
+          ordersThisMonth: {
+            $sum: { $cond: [{ $gte: ['$createdAt', startOfMonthIst] }, 1, 0] },
+          },
+          pendingToPackCount: {
+            $sum: { $cond: [{ $eq: ['$orderStatus', 'Placed'] }, 1, 0] },
           },
         },
       },
@@ -166,6 +192,10 @@ export async function getDashboardStats(days = 30) {
       .sort({ stock: 1, name: 1 })
       .limit(10)
       .populate('category', 'name'),
+    Product.find({ isActive: true, stock: { $lte: 2 } })
+      .sort({ stock: 1, name: 1 })
+      .limit(20)
+      .populate('category', 'name'),
     Order.find()
       .sort({ createdAt: -1, _id: -1 })
       .limit(5)
@@ -187,6 +217,7 @@ export async function getDashboardStats(days = 30) {
         ],
       },
     }),
+    Product.countDocuments({ isActive: true, stock: { $lte: 2 } }),
     Product.countDocuments({ isActive: true, stock: { $lte: 0 } }),
   ]);
 
@@ -202,11 +233,15 @@ export async function getDashboardStats(days = 30) {
     averageOrderValue: paidOrders > 0 ? round2(totalRevenue / paidOrders) : 0,
     ordersToday: totals.ordersToday || 0,
     revenueToday: round2(totals.revenueToday || 0),
+    revenueThisMonth: round2(totals.revenueThisMonth || 0),
+    ordersThisMonth: totals.ordersThisMonth || 0,
+    pendingToPackCount: totals.pendingToPackCount || 0,
     activeOrders: totals.activeOrders || 0,
     customersCount,
     productsCount,
     activeProductsCount,
     lowStockCount,
+    lowStockSareeCount,
     outOfStockCount,
   };
 
@@ -258,7 +293,7 @@ export async function getDashboardStats(days = 30) {
     orders: row.orders || 0,
   }));
 
-  const lowStockProducts = lowStockDocs.map((product) => ({
+  const serializeLowStock = (product) => ({
     id: String(product._id),
     name: product.name,
     slug: product.slug,
@@ -270,7 +305,10 @@ export async function getDashboardStats(days = 30) {
         ? product.category.name
         : '',
     image: product.coverImageUrl || '',
-  }));
+  });
+
+  const lowStockProducts = lowStockDocs.map(serializeLowStock);
+  const lowStockSarees = lowStockSareeDocs.map(serializeLowStock);
 
   return {
     generatedAt: new Date().toISOString(),
@@ -283,6 +321,7 @@ export async function getDashboardStats(days = 30) {
     categorySales,
     topProducts,
     lowStockProducts,
+    lowStockSarees,
     recentOrders: recentOrders.map((order) =>
       serializeOrder(order, { includeCustomer: true }),
     ),

@@ -14,6 +14,16 @@ export function requireRole(...roles) {
   };
 }
 
-export const adminOnly = requireRole('admin');
+export function isAdmin(req, _res, next) {
+  if (!req.user) {
+    return next(ApiError.unauthorized('Please sign in to continue.'));
+  }
+  if (req.user.role !== 'admin') {
+    return next(ApiError.forbidden('Admin access is required for this action.'));
+  }
+  return next();
+}
 
-export default adminOnly;
+export const adminOnly = isAdmin;
+
+export default isAdmin;

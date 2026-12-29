@@ -6,7 +6,7 @@ import * as orderController from '../controllers/order.controller.js';
 import * as productController from '../controllers/product.controller.js';
 import * as shippingController from '../controllers/shipping.controller.js';
 import * as uploadController from '../controllers/upload.controller.js';
-import { adminOnly } from '../middleware/admin.middleware.js';
+import { isAdmin } from '../middleware/admin.middleware.js';
 import { protect } from '../middleware/auth.middleware.js';
 import { uploadSingleImage } from '../middleware/upload.middleware.js';
 import validate from '../middleware/validate.middleware.js';
@@ -33,7 +33,7 @@ import { createShipmentValidator } from '../validators/shipping.validator.js';
 
 const router = Router();
 
-router.use(protect, adminOnly);
+router.use(protect, isAdmin);
 
 router.get('/stats', statsQueryValidator, validate, adminController.getStats);
 router.get(
