@@ -5,12 +5,15 @@ import type {
   AdminProductPayload,
   AdminProductQuery,
   Category,
+  CreateShipmentPayload,
   DashboardStats,
   InventoryLog,
   InventoryLogsQuery,
   Order,
   Paginated,
   Product,
+  ShipmentResponse,
+  ShippingStatus,
   StockAdjustPayload,
   UpdateOrderStatusPayload,
   UploadedImage,
@@ -162,5 +165,26 @@ export const adminService = {
       { method: 'PATCH', body: payload },
     );
     return result.order;
+  },
+
+  createOrderShipment(
+    id: string,
+    payload: CreateShipmentPayload = {},
+  ): Promise<ShipmentResponse> {
+    return apiRequest<ShipmentResponse>(
+      `/admin/orders/${encodeURIComponent(id)}/shipment`,
+      { method: 'POST', body: payload },
+    );
+  },
+
+  retryOrderLabel(id: string): Promise<ShipmentResponse> {
+    return apiRequest<ShipmentResponse>(
+      `/admin/orders/${encodeURIComponent(id)}/shipment/label`,
+      { method: 'POST', body: {} },
+    );
+  },
+
+  getShippingStatus(): Promise<ShippingStatus> {
+    return apiRequest<ShippingStatus>('/admin/shipping/status');
   },
 };

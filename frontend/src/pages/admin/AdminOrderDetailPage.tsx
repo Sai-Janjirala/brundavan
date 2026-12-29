@@ -6,7 +6,10 @@ import {
   ExternalLink,
   Mail,
   MapPin,
+  MessageCircle,
+  PackageCheck,
   Phone,
+  RefreshCw,
   Truck,
   User,
 } from 'lucide-react';
@@ -16,15 +19,20 @@ import { OrderStatusModal } from '../../components/admin/OrderStatusModal';
 import {
   ErrorState,
   PageLoader,
+  Spinner,
   StatusBadge,
 } from '../../components/common/ui';
 import { useToast } from '../../context/ToastContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { errorMessage } from '../../lib/api';
 import { formatAddressLine } from '../../lib/address';
-import { formatCurrency, formatDateTime } from '../../lib/format';
+import {
+  customerWhatsAppUrl,
+  formatCurrency,
+  formatDateTime,
+} from '../../lib/format';
 import { adminService } from '../../services/admin.service';
-import type { Order, OrderStatus } from '../../types';
+import type { Order, OrderStatus, ShipmentInfo } from '../../types';
 
 const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   Placed: ['Packed', 'Cancelled'],
@@ -42,6 +50,10 @@ export function AdminOrderDetailPage() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [shipping, setShipping] = useState(false);
+  const [retryingLabel, setRetryingLabel] = useState(false);
+  const [shipmentError, setShipmentError] = useState('');
+  const [shipmentInfo, setShipmentInfo] = useState<ShipmentInfo | null>(null);
 
   useDocumentTitle(order ? `Order ${order.orderNumber} · Admin` : 'Order · Admin');
 
@@ -76,6 +88,48 @@ export function AdminOrderDetailPage() {
     setOrder(updated);
     setStatusModalOpen(false);
     showToast(`Order #${updated.orderNumber} is now marked as ${updated.orderStatus}.`, 'success');
+  };
+
+  const handleCreateShipment = async () => {
+    if (!order) return;
+    setShipping(true);
+    setShipmentError('');
+    try {
+      const result = await adminService.createOrderShipment(order.id, {});
+      setOrder(result.order);
+      setShipmentInfo(result.shipment);
+      showToast(
+        result.shipment.labelPending
+          ? `Shipment booked. AWB ${result.shipment.awb || '—'} · label pending — retry below.`
+          : `Shipment created. AWB ${result.shipment.awb || '—'}.`,
+        result.shipment.labelPending ? 'info' : 'success',
+      );
+    } catch (err: unknown) {
+      setShipmentError(errorMessage(err));
+    } finally {
+      setShipping(false);
+    }
+  };
+
+  const handleRetryLabel = async () => {
+    if (!order) return;
+    setRetryingLabel(true);
+    setShipmentError('');
+    try {
+      const result = await adminService.retryOrderLabel(order.id);
+      setOrder(result.order);
+      setShipmentInfo(result.shipment);
+      showToast(
+        result.shipment.labelUrl
+          ? `Label ready for order #${order.orderNumber}.`
+          : `Label still unavailable for order #${order.orderNumber}.`,
+        result.shipment.labelUrl ? 'success' : 'info',
+      );
+    } catch (err: unknown) {
+      setShipmentError(errorMessage(err));
+    } finally {
+      setRetryingLabel(false);
+    }
   };
 
   if (loading) {
@@ -115,9 +169,19 @@ export function AdminOrderDetailPage() {
   const customer =
     order.customer && typeof order.customer === 'object' ? order.customer : null;
   const customerName = customer?.name || order.shippingAddress.fullName || 'Customer';
+  const customerPhone = customer?.phone || order.shippingAddress.phone || '';
+  const trackingAwb = order.tracking?.awb || order.tracking?.trackingNumber || '';
+  const trackingLabelUrl = order.tracking?.labelUrl || shipmentInfo?.labelUrl || '';
+  const trackingUrl = order.tracking?.trackingUrl || shipmentInfo?.trackingUrl || '';
+  const trackingLabelPending =
+    Boolean(order.tracking?.labelPending) || Boolean(shipmentInfo?.labelPending);
+  const trackingLabelError = order.tracking?.labelError || shipmentInfo?.labelError || '';
   const hasTracking = Boolean(
     order.tracking &&
-      (order.tracking.courier || order.tracking.trackingNumber || order.tracking.trackingUrl),
+      (order.tracking.courier ||
+        order.tracking.trackingNumber ||
+        order.tracking.trackingUrl ||
+        order.tracking.awb),
   );
   const onlinePaymentPending =
     order.paymentMethod === 'Razorpay' &&
@@ -301,6 +365,102 @@ export function AdminOrderDetailPage() {
 
           <section className="card p-5">
             <h2 className="flex items-center gap-2 font-display text-xl font-bold text-plum-950">
+              <Truck className="h-5 w-5 text-plum-600" aria-hidden="true" />
+              NimbusPost shipment
+            </h2>
+            {trackingAwb ? (
+              <div className="mt-3 space-y-2 text-sm">
+                <p className="text-plum-700">
+                  AWB:{' '}
+                  <span className="font-mono font-bold text-plum-950">{trackingAwb}</span>
+                </p>
+                {order.tracking?.courier ? (
+                  <p className="text-xs text-plum-600">
+                    Courier: <span className="font-semibold text-plum-900">{order.tracking.courier}</span>
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {trackingLabelUrl ? (
+                    <a
+                      href={trackingLabelUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-outline h-9 px-3.5 text-xs"
+                    >
+                      Download label
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-outline h-9 px-3.5 text-xs"
+                      disabled={retryingLabel}
+                      onClick={() => void handleRetryLabel()}
+                    >
+                      {retryingLabel ? (
+                        <Spinner className="h-3.5 w-3.5" />
+                      ) : (
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {retryingLabel ? 'Fetching…' : 'Retry label'}
+                    </button>
+                  )}
+                  {trackingUrl ? (
+                    <a
+                      href={trackingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-ghost h-9 px-3 text-xs"
+                    >
+                      Track
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </div>
+                {trackingLabelPending && !trackingLabelUrl ? (
+                  <p className="text-[11px] text-amber-800">
+                    {trackingLabelError || 'Label is pending — retry without re-booking.'}
+                  </p>
+                ) : null}
+              </div>
+            ) : order.orderStatus === 'Cancelled' ? (
+              <p className="mt-3 rounded-xl bg-cream-100 px-3.5 py-3 text-xs text-plum-600">
+                Cancelled orders cannot be shipped.
+              </p>
+            ) : (
+              <>
+                <p className="mt-1 text-xs text-plum-600">
+                  Book a shipment with NimbusPost to get an AWB and printable label.
+                </p>
+                <button
+                  type="button"
+                  className="btn-primary mt-3 w-full"
+                  disabled={shipping || onlinePaymentPending}
+                  onClick={() => void handleCreateShipment()}
+                >
+                  {shipping ? (
+                    <Spinner className="h-4 w-4" />
+                  ) : (
+                    <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {shipping ? 'Booking shipment…' : 'Create shipment'}
+                </button>
+                {onlinePaymentPending ? (
+                  <p className="mt-2 text-[11px] text-amber-800">
+                    Payment must be confirmed before booking a shipment.
+                  </p>
+                ) : null}
+              </>
+            )}
+            {shipmentError ? (
+              <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                {shipmentError}
+              </p>
+            ) : null}
+          </section>
+
+          <section className="card p-5">
+            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-plum-950">
               <User className="h-5 w-5 text-plum-600" aria-hidden="true" />
               Customer
             </h2>
@@ -314,19 +474,30 @@ export function AdminOrderDetailPage() {
                   </a>
                 </p>
               ) : null}
-              {customer?.phone || order.shippingAddress.phone ? (
+              {customerPhone ? (
                 <p className="flex items-center gap-1.5 text-xs text-plum-600">
                   <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <a
-                    href={`tel:${customer?.phone || order.shippingAddress.phone}`}
-                    className="link-quiet text-xs"
-                  >
-                    {customer?.phone || order.shippingAddress.phone}
+                  <a href={`tel:${customerPhone}`} className="link-quiet text-xs">
+                    {customerPhone}
                   </a>
                 </p>
               ) : null}
               {!customer ? (
                 <p className="text-[11px] text-plum-500">Guest / account details unavailable.</p>
+              ) : null}
+              {customerPhone ? (
+                <a
+                  href={customerWhatsAppUrl(
+                    customerPhone,
+                    `Hello ${customerName}, this is Brundavan Fashions regarding your order #${order.orderNumber}.`,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  Chat on WhatsApp
+                </a>
               ) : null}
             </div>
           </section>
