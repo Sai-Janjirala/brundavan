@@ -72,12 +72,35 @@ export function AuthModal() {
   const [regPassword, setRegPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
 
+  const [otpEnabled, setOtpEnabled] = useState<boolean | null>(null);
   const [otpStep, setOtpStep] = useState<OtpStep>('phone');
   const [otpPhone, setOtpPhone] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpName, setOtpName] = useState('');
   const [otpInfo, setOtpInfo] = useState<OtpSendResponse | null>(null);
   const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let cancelled = false;
+    authService
+      .getConfig()
+      .then((config) => {
+        if (!cancelled) setOtpEnabled(Boolean(config.otpEnabled));
+      })
+      .catch(() => {
+        if (!cancelled) setOtpEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && mode === 'otp' && otpEnabled === false) {
+      openAuthModal('login');
+    }
+  }, [isOpen, mode, otpEnabled, openAuthModal]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -341,7 +364,7 @@ export function AuthModal() {
             </button>
           </form>
 
-          <OrDivider />
+          {env.googleClientId || otpEnabled === true ? <OrDivider /> : null}
 
           {env.googleClientId ? (
             <div className="flex justify-center overflow-hidden">
@@ -359,14 +382,16 @@ export function AuthModal() {
             </div>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => openAuthModal('otp')}
-            className="btn-outline mt-4 w-full"
-          >
-            <Smartphone className="h-4 w-4" aria-hidden="true" />
-            Sign in with phone OTP
-          </button>
+          {otpEnabled === true ? (
+            <button
+              type="button"
+              onClick={() => openAuthModal('otp')}
+              className="btn-outline mt-4 w-full"
+            >
+              <Smartphone className="h-4 w-4" aria-hidden="true" />
+              Sign in with phone OTP
+            </button>
+          ) : null}
 
           <p className="mt-5 text-center text-sm text-plum-600">
             New to Brundavan?{' '}
@@ -468,7 +493,7 @@ export function AuthModal() {
             </button>
           </form>
 
-          <OrDivider />
+          {env.googleClientId ? <OrDivider /> : null}
 
           {env.googleClientId ? (
             <div className="flex justify-center overflow-hidden">

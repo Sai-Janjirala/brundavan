@@ -110,13 +110,16 @@ if (imageStorage === 'cloudinary') {
 }
 
 const otpProvider = (process.env.OTP_PROVIDER || 'mock').trim().toLowerCase();
-if (!['mock', 'msg91', 'twilio'].includes(otpProvider)) {
-  throw new ConfigError('OTP_PROVIDER must be one of: mock, msg91, twilio');
+if (!['mock', 'msg91', 'twilio', 'none'].includes(otpProvider)) {
+  throw new ConfigError('OTP_PROVIDER must be one of: mock, msg91, twilio, none');
 }
 
+const otpEnabled = otpProvider !== 'none';
 const otpDevMode = toBool('DEV_MOCK_OTP', !isProd);
 if (isProd && otpProvider === 'mock') {
-  throw new ConfigError("OTP_PROVIDER cannot be 'mock' in production; configure msg91 or twilio");
+  throw new ConfigError(
+    "OTP_PROVIDER cannot be 'mock' in production; configure msg91 or twilio, or set OTP_PROVIDER=none to disable phone OTP",
+  );
 }
 if (isProd && otpDevMode) {
   throw new ConfigError('DEV_MOCK_OTP must be false in production');
@@ -245,6 +248,7 @@ const config = {
   cloudinary,
   otp: {
     provider: otpProvider,
+    enabled: otpEnabled,
     devMode: otpDevMode,
     ttlMinutes: toNumber('OTP_TTL_MINUTES', 5, { min: 1, max: 30, integer: true }),
     length: toNumber('OTP_LENGTH', 6, { min: 4, max: 8, integer: true }),
