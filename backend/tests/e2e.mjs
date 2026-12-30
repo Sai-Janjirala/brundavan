@@ -74,7 +74,8 @@ try {
   process.env.COD_FEE = '0';
   process.env.MAX_QTY_PER_ITEM = '10';
   process.env.ADMIN_EMAIL = 'seedadmin@test.local';
-  process.env.ADMIN_EMAILS = ' Promoted.Admin@Test.Local , otp.admin@test.local ';
+  process.env.ADMIN_EMAILS =
+    ' Promoted.Admin@Test.Local , otp.admin@test.local , login.admin@test.local ';
   process.env.ADMIN_PHONE = '9000000001';
   process.env.ADMIN_PASSWORD = 'SeedAdmin@123';
   process.env.ADMIN_NAME = 'Seed Admin';
@@ -168,7 +169,7 @@ try {
     assert.equal(res.status, 403);
   });
 
-  await check('ADMIN_EMAILS promotes matching email on verified password login and JWT', async () => {
+  await check('ADMIN_EMAILS creates new matching accounts as admin and grants admin access', async () => {
     const email = 'promoted.admin@test.local';
     const reg = await api('/api/auth/register', {
       method: 'POST',
@@ -176,15 +177,49 @@ try {
         name: 'Promoted Admin',
         email,
         password: 'PromotedAdmin@123',
+        role: 'customer',
+      },
+    });
+    assert.equal(reg.status, 201, JSON.stringify(reg.body));
+    assert.equal(reg.body.data.user.role, 'admin');
+
+    const jwtPayload = JSON.parse(
+      Buffer.from(reg.body.data.token.split('.')[1], 'base64url').toString('utf8'),
+    );
+    assert.equal(jwtPayload.role, 'admin');
+
+    const persisted = await User.findOne({ email });
+    assert.equal(persisted.role, 'admin');
+
+    const stats = await api('/api/admin/stats', { token: reg.body.data.token });
+    assert.equal(stats.status, 200);
+
+    const spoofed = await api('/api/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Role Spoof',
+        email: 'role.spoof@test.local',
+        password: 'RoleSpoof@123',
         role: 'admin',
       },
     });
-    assert.equal(reg.status, 201);
-    assert.equal(reg.body.data.user.role, 'customer', 'client-supplied role must be ignored');
+    assert.equal(spoofed.status, 201, JSON.stringify(spoofed.body));
+    assert.equal(spoofed.body.data.user.role, 'customer', 'client-supplied role must be ignored');
+    await User.deleteOne({ email: 'role.spoof@test.local' });
+  });
+
+  await check('ADMIN_EMAILS promotes an existing customer to admin on verified password login', async () => {
+    const email = 'login.admin@test.local';
+    await User.create({
+      name: 'Login Admin',
+      email,
+      password: 'LoginAdmin@123',
+      role: 'customer',
+    });
 
     const login = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'Promoted.Admin@TEST.local', password: 'PromotedAdmin@123' },
+      body: { email: 'Login.Admin@TEST.local', password: 'LoginAdmin@123' },
     });
     assert.equal(login.status, 200, JSON.stringify(login.body));
     assert.equal(login.body.data.user.role, 'admin');

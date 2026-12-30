@@ -61,7 +61,7 @@ export async function registerWithEmail({ name, email, password, phone }) {
       email: normalizedEmail,
       phone: normalizedPhone || undefined,
       password,
-      role: 'customer',
+      role: isAdminEmail(normalizedEmail) ? 'admin' : 'customer',
       lastLoginAt: new Date(),
     });
     return authResult(user);
