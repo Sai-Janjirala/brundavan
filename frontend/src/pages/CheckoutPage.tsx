@@ -29,7 +29,7 @@ import { env, FALLBACK_PAYMENT_SETTINGS } from '../lib/config';
 import { createIdempotencyKey, formatCurrency } from '../lib/format';
 import { openRazorpayCheckout } from '../lib/razorpay';
 import type { RazorpaySuccessResponse } from '../lib/razorpay';
-import { EMPTY_ADDRESS_FORM } from '../lib/validation';
+import { EMPTY_ADDRESS_FORM, normalizePhoneInput } from '../lib/validation';
 import type { AddressFormValues } from '../lib/validation';
 import { addressService } from '../services/address.service';
 import { orderService } from '../services/order.service';
@@ -338,7 +338,7 @@ function CheckoutContent() {
                 </div>
                 <p className="font-semibold text-plum-900">No delivery address saved yet</p>
                 <p className="mt-1 text-sm text-plum-600">
-                  Add the address where you&apos;d like your sarees delivered.
+                  Add your delivery address and mobile number for order updates.
                 </p>
                 <button
                   type="button"
@@ -637,7 +637,11 @@ function CheckoutContent() {
       {addressModalOpen ? (
         <AddressModal
           title="Add delivery address"
-          initialValues={{ ...EMPTY_ADDRESS_FORM }}
+          initialValues={{
+            ...EMPTY_ADDRESS_FORM,
+            fullName: user?.name?.trim() || '',
+            phone: user?.phone ? normalizePhoneInput(user.phone) : '',
+          }}
           submitLabel="Save & deliver here"
           onClose={() => setAddressModalOpen(false)}
           onSubmit={handleAddAddress}

@@ -68,7 +68,6 @@ export function AuthModal() {
 
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
 
@@ -170,10 +169,6 @@ export function AuthModal() {
     if (nameError) errors.name = nameError;
     const emailError = validateEmail(regEmail);
     if (emailError) errors.email = emailError;
-    const normalizedPhone = regPhone.trim() ? normalizePhoneInput(regPhone) : '';
-    if (normalizedPhone && !INDIAN_PHONE_REGEX.test(normalizedPhone)) {
-      errors.phone = 'Enter a valid 10-digit Indian mobile number.';
-    }
     const passwordError = validatePassword(regPassword);
     if (passwordError) errors.password = passwordError;
     setFieldErrors(errors);
@@ -185,7 +180,6 @@ export function AuthModal() {
       const user = await register({
         name: regName.trim(),
         email: regEmail.trim(),
-        phone: normalizedPhone || undefined,
         password: regPassword,
       });
       showToast(`Welcome to Brundavan Fashions, ${firstName(user.name)}!`, 'success');
@@ -441,25 +435,6 @@ export function AuthModal() {
                 className="input"
                 placeholder="you@example.com"
                 aria-invalid={Boolean(fieldErrors.email)}
-              />
-            </FormField>
-
-            <FormField
-              label="Mobile number"
-              htmlFor="reg-phone"
-              error={fieldErrors.phone}
-              hint="Optional — used for delivery updates."
-            >
-              <input
-                id="reg-phone"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel"
-                value={regPhone}
-                onChange={(event) => setRegPhone(normalizePhoneInput(event.target.value))}
-                className="input"
-                placeholder="10-digit mobile number"
-                aria-invalid={Boolean(fieldErrors.phone)}
               />
             </FormField>
 
