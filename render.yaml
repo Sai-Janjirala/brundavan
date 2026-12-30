@@ -61,6 +61,10 @@ services:
         value: "5"
       - key: NIMBUSPOST_TRACKING_CACHE_MINUTES
         value: "5"
+      - key: NIMBUSPOST_BLOCKED_COURIERS
+        value: ekart
+      - key: NIMBUSPOST_PREFERRED_COURIERS
+        sync: false
       # Optional: shared secret for POST /api/shipping/webhook/nimbuspost
       - key: NIMBUSPOST_WEBHOOK_SECRET
         sync: false

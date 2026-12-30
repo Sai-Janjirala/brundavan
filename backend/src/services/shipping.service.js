@@ -203,6 +203,84 @@ function pickDays(...values) {
   return undefined;
 }
 
+function normalizeCourierToken(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function courierIdentity(courier) {
+  const raw = [courier?.courierName, courier?.courierCode, courier?.courierId]
+    .filter((value) => value !== undefined && value !== null && String(value).trim() !== '')
+    .join(' ');
+  return {
+    compact: normalizeCourierToken(raw),
+    tokens: new Set(raw.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)),
+  };
+}
+
+function matchesCourierTokens(courier, tokens = []) {
+  const identity = courierIdentity(courier);
+  if (!identity.compact) return false;
+  return tokens.some((rawToken) => {
+    const compactToken = normalizeCourierToken(rawToken);
+    if (!compactToken) return false;
+    if (identity.compact === compactToken) return true;
+    if (compactToken.length >= 4 && identity.compact.includes(compactToken)) return true;
+    const parts = String(rawToken)
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+    return parts.length > 0 && parts.every((part) => identity.tokens.has(part));
+  });
+}
+
+function parseCourierListInput(value) {
+  const raw = Array.isArray(value) ? value.join(',') : value;
+  if (typeof raw !== 'string') return [];
+  const seen = new Set();
+  const tokens = [];
+  for (const entry of raw.split(',')) {
+    const token = entry.trim().toLowerCase();
+    if (!token) continue;
+    const key = normalizeCourierToken(token);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    tokens.push(token);
+  }
+  return tokens;
+}
+
+function isBlockedCourier(courier, blocked = config.nimbuspost.blockedCouriers) {
+  return matchesCourierTokens(courier, blocked);
+}
+
+function isPreferredCourier(courier, preferred = config.nimbuspost.preferredCouriers) {
+  return matchesCourierTokens(courier, preferred);
+}
+
+function courierPreferenceRank(courier, preferred) {
+  for (let index = 0; index < preferred.length; index += 1) {
+    if (matchesCourierTokens(courier, [preferred[index]])) return index;
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
+function sortCourierOptions(couriers, preferred = config.nimbuspost.preferredCouriers) {
+  return [...couriers].sort((a, b) => {
+    const aRank = courierPreferenceRank(a, preferred);
+    const bRank = courierPreferenceRank(b, preferred);
+    if (aRank !== bRank) return aRank - bRank;
+    if (a.totalChargePaise !== b.totalChargePaise) {
+      return a.totalChargePaise - b.totalChargePaise;
+    }
+    const aDays = a.estimatedDays ?? Number.POSITIVE_INFINITY;
+    const bDays = b.estimatedDays ?? Number.POSITIVE_INFINITY;
+    if (aDays !== bDays) return aDays - bDays;
+    return a.courierName.localeCompare(b.courierName);
+  });
+}
+
 function findDeepValue(source, keys, depth = 0) {
   if (depth > 4 || source === null || source === undefined) return undefined;
   if (Array.isArray(source)) {
@@ -470,7 +548,7 @@ function normalizeCourierOption(item, fallbackChargeableGrams) {
   };
 }
 
-export async function getServiceability({
+async function fetchProviderServiceability({
   pincode,
   weightGrams,
   lengthCm,
@@ -543,16 +621,7 @@ export async function getServiceability({
 
   const couriers = rawAvailable
     .map((item) => normalizeCourierOption(item, totalChargeableGrams))
-    .filter(Boolean)
-    .sort((a, b) => {
-      if (a.totalChargePaise !== b.totalChargePaise) {
-        return a.totalChargePaise - b.totalChargePaise;
-      }
-      const aDays = a.estimatedDays ?? Number.POSITIVE_INFINITY;
-      const bDays = b.estimatedDays ?? Number.POSITIVE_INFINITY;
-      if (aDays !== bDays) return aDays - bDays;
-      return a.courierName.localeCompare(b.courierName);
-    });
+    .filter(Boolean);
 
   const rawExcluded = (
     Array.isArray(dataObject.excluded)
@@ -570,7 +639,6 @@ export async function getServiceability({
   }));
 
   return {
-    serviceable: couriers.length > 0,
     pincode: destinationPincode,
     originPincode,
     paymentMethod: paymentMode,
@@ -580,6 +648,213 @@ export async function getServiceability({
     couriers,
     unavailableCount: rawExcluded.length,
     unavailableCouriers,
+  };
+}
+
+export async function getServiceability({
+  pincode,
+  weightGrams,
+  lengthCm,
+  widthCm,
+  heightCm,
+  paymentMethod,
+  orderAmount,
+  excludeCouriers,
+  courierId,
+} = {}) {
+  const data = await fetchProviderServiceability({
+    pincode,
+    weightGrams,
+    lengthCm,
+    widthCm,
+    heightCm,
+    paymentMethod,
+    orderAmount,
+  });
+  const blocked = config.nimbuspost.blockedCouriers;
+  const preferred = config.nimbuspost.preferredCouriers;
+  const excluded = parseCourierListInput(excludeCouriers);
+  const requestedCourierId = pickString(courierId);
+
+  const nonBlocked = data.couriers
+    .filter((courier) => !isBlockedCourier(courier, blocked))
+    .map((courier) => ({
+      ...courier,
+      preferred: isPreferredCourier(courier, preferred),
+    }));
+  const eligible = nonBlocked.filter((courier) => !matchesCourierTokens(courier, excluded));
+
+  let couriers;
+  if (requestedCourierId) {
+    const match = data.couriers.find(
+      (courier) => courier.courierId.toLowerCase() === requestedCourierId.toLowerCase(),
+    );
+    if (!match) {
+      throw new ApiError(422, 'The selected courier is not available for this pincode.', {
+        code: 'COURIER_UNAVAILABLE',
+        errors: [
+          {
+            field: 'courierId',
+            message: `Courier "${requestedCourierId}" was not returned by NimbusPost for this pincode.`,
+          },
+        ],
+      });
+    }
+    if (isBlockedCourier(match, blocked)) {
+      throw new ApiError(
+        422,
+        `Courier "${match.courierName}" is blocked by NIMBUSPOST_BLOCKED_COURIERS.`,
+        {
+          code: 'COURIER_BLOCKED',
+          errors: [
+            {
+              field: 'courierId',
+              message: 'This courier is blocked by the server courier blocklist.',
+            },
+          ],
+        },
+      );
+    }
+    if (matchesCourierTokens(match, excluded)) {
+      throw new ApiError(422, `Courier "${match.courierName}" was excluded for this request.`, {
+        code: 'COURIER_EXCLUDED',
+        errors: [
+          {
+            field: 'courierId',
+            message: 'This courier is listed in excludeCouriers.',
+          },
+        ],
+      });
+    }
+    couriers = [
+      {
+        ...match,
+        preferred: isPreferredCourier(match, preferred),
+      },
+    ];
+  } else {
+    couriers = sortCourierOptions(eligible, preferred);
+  }
+
+  return {
+    serviceable: couriers.length > 0,
+    pincode: data.pincode,
+    originPincode: data.originPincode,
+    paymentMethod: data.paymentMethod,
+    orderAmount: data.orderAmount,
+    package: data.package,
+    totalChargeableGrams: data.totalChargeableGrams,
+    couriers,
+    selectedCourier: couriers[0] || null,
+    blockedCouriers: [...blocked],
+    preferredCouriers: [...preferred],
+    excludedCouriers: excluded,
+    blockedCourierCount: data.couriers.length - nonBlocked.length,
+    unavailableCount: data.unavailableCount,
+    unavailableCouriers: data.unavailableCouriers,
+  };
+}
+
+export async function resolveShipmentCourierForOrder(order, options = {}) {
+  const shippingAddress = options.shippingAddress || buildShippingAddress(order);
+  const pkg = resolvePackageOptions(options);
+  const isCod = order.paymentMethod === 'COD';
+  const data = await fetchProviderServiceability({
+    pincode: shippingAddress.pincode,
+    weightGrams: pkg.weightGrams,
+    lengthCm: pkg.lengthCm,
+    widthCm: pkg.widthCm,
+    heightCm: pkg.heightCm,
+    paymentMethod: isCod ? 'cod' : 'prepaid',
+    orderAmount: Number(order.totalAmount) || 0,
+  });
+
+  const blocked = config.nimbuspost.blockedCouriers;
+  const preferred = config.nimbuspost.preferredCouriers;
+  const excluded = parseCourierListInput(options.excludeCouriers);
+  const allCouriers = data.couriers.map((courier) => ({
+    ...courier,
+    blocked: isBlockedCourier(courier, blocked),
+    preferred: isPreferredCourier(courier, preferred),
+  }));
+  const eligible = sortCourierOptions(
+    allCouriers.filter(
+      (courier) => !courier.blocked && !matchesCourierTokens(courier, excluded),
+    ),
+    preferred,
+  );
+  const requestedCourierId = pickString(options.courierId);
+
+  let selectedCourier;
+  if (requestedCourierId) {
+    const match = allCouriers.find(
+      (courier) => courier.courierId.toLowerCase() === requestedCourierId.toLowerCase(),
+    );
+    if (!match) {
+      throw new ApiError(422, 'The selected courier is not available for this pincode.', {
+        code: 'COURIER_UNAVAILABLE',
+        errors: [
+          {
+            field: 'courierId',
+            message: `Courier "${requestedCourierId}" was not returned by NimbusPost for this pincode.`,
+          },
+        ],
+      });
+    }
+    if (match.blocked && options.allowBlockedCourier !== true) {
+      throw new ApiError(
+        422,
+        `Courier "${match.courierName}" is blocked by NIMBUSPOST_BLOCKED_COURIERS.`,
+        {
+          code: 'COURIER_BLOCKED',
+          errors: [
+            {
+              field: 'courierId',
+              message:
+                'This courier is blocked by the server courier blocklist. An admin must explicitly set allowBlockedCourier=true to override it.',
+            },
+          ],
+        },
+      );
+    }
+    if (!match.blocked && matchesCourierTokens(match, excluded)) {
+      throw new ApiError(422, `Courier "${match.courierName}" was excluded for this request.`, {
+        code: 'COURIER_EXCLUDED',
+        errors: [
+          {
+            field: 'courierId',
+            message: 'This courier is listed in excludeCouriers.',
+          },
+        ],
+      });
+    }
+    selectedCourier = match;
+  } else {
+    if (eligible.length === 0) {
+      throw new ApiError(
+        422,
+        'No serviceable courier is available for this pincode after applying courier exclusions.',
+        {
+          code: 'NO_SERVICEABLE_COURIER',
+          errors: [
+            {
+              field: 'courierId',
+              message: 'No non-blocked courier is available for this destination pincode.',
+            },
+          ],
+        },
+      );
+    }
+    selectedCourier = eligible[0];
+  }
+
+  return {
+    ...data,
+    couriers: eligible,
+    selectedCourier,
+    blockedCouriers: [...blocked],
+    preferredCouriers: [...preferred],
+    excludedCouriers: excluded,
   };
 }
 
@@ -994,12 +1269,12 @@ function currentTrackingObject(order) {
   return tracking;
 }
 
-function buildTrackingFields(shipment, awb) {
+function buildTrackingFields(shipment, awb, fallbackCourier = {}) {
   const fields = {
     provider: 'NimbusPost',
     awb,
-    courier: shipment.courierName || 'NimbusPost',
-    courierId: shipment.courierId || '',
+    courier: shipment.courierName || fallbackCourier.courierName || 'NimbusPost',
+    courierId: shipment.courierId || fallbackCourier.courierId || '',
     trackingNumber: awb,
     trackingUrl:
       shipment.trackingUrl ||
@@ -1299,12 +1574,12 @@ export async function createOrderShipment(orderId, options = {}) {
   assertOrderShippable(order);
 
   const pkg = resolvePackageOptions(options);
-  const courierId = pickString(options.courierId);
+  const requestedCourierId = pickString(options.courierId);
   if (
     options.courierId !== undefined &&
     options.courierId !== null &&
     options.courierId !== '' &&
-    !courierId
+    !requestedCourierId
   ) {
     throw ApiError.unprocessable('Validation failed.', [
       { field: 'courierId', message: 'Courier id must not be empty.' },
@@ -1319,6 +1594,11 @@ export async function createOrderShipment(orderId, options = {}) {
   const paymentMode = isCod ? 'cod' : 'prepaid';
 
   const warehouse = await getRegisteredWarehouse();
+  const selection = await resolveShipmentCourierForOrder(order, {
+    ...options,
+    shippingAddress,
+  });
+  const selectedCourier = selection.selectedCourier;
   const weightKg = Math.max(0.05, Math.round((pkg.weightGrams / 1000) * 1000) / 1000);
 
   const payload = {
@@ -1335,8 +1615,38 @@ export async function createOrderShipment(orderId, options = {}) {
       width: pkg.widthCm,
       height: pkg.heightCm,
     },
+    courier_id: selectedCourier.courierId,
   };
-  if (courierId) payload.courier_id = courierId;
+
+  if (options.dryRun === true) {
+    return {
+      dryRun: true,
+      order: serializeOrder(order, { includeCustomer: true }),
+      shipment: null,
+      selection: {
+        courierId: selectedCourier.courierId,
+        courierCode: selectedCourier.courierCode || '',
+        courierName: selectedCourier.courierName,
+        totalCharge: selectedCourier.totalCharge,
+        totalChargePaise: selectedCourier.totalChargePaise,
+        estimatedDays: selectedCourier.estimatedDays,
+        estimatedDeliveryDate: selectedCourier.estimatedDeliveryDate,
+        preferred: Boolean(selectedCourier.preferred),
+        blocked: Boolean(selectedCourier.blocked),
+      },
+      availableCouriers: selection.couriers.map((courier) => ({
+        courierId: courier.courierId,
+        courierCode: courier.courierCode || '',
+        courierName: courier.courierName,
+        totalCharge: courier.totalCharge,
+        totalChargePaise: courier.totalChargePaise,
+        estimatedDays: courier.estimatedDays,
+        estimatedDeliveryDate: courier.estimatedDeliveryDate,
+        preferred: Boolean(courier.preferred),
+      })),
+      providerPayload: payload,
+    };
+  }
 
   const lockStartedAt = new Date();
   const claimed = await claimShipmentBooking(order._id, lockStartedAt);
@@ -1384,6 +1694,15 @@ export async function createOrderShipment(orderId, options = {}) {
       );
     }
 
+    const bookedCourierName =
+      shipment.courierName || selectedCourier.courierName || 'NimbusPost';
+    const bookedCourierId = shipment.courierId || selectedCourier.courierId || '';
+    shipment = {
+      ...shipment,
+      courierName: bookedCourierName,
+      courierId: bookedCourierId,
+    };
+
     // Persist the booking (AWB/courier/tracking) BEFORE attempting label download.
     const bookingTracking = {
       ...currentTrackingObject(order),
@@ -1403,7 +1722,13 @@ export async function createOrderShipment(orderId, options = {}) {
           trackingFieldAbsentFilter('tracking.trackingNumber'),
         ],
       },
-      { $set: { tracking: bookingTracking } },
+      {
+        $set: {
+          tracking: bookingTracking,
+          courier_name: bookedCourierName,
+          awb: shipment.awb,
+        },
+      },
       { returnDocument: 'after', runValidators: true },
     ).populate('customer', 'name email phone');
 
@@ -1424,6 +1749,9 @@ export async function createOrderShipment(orderId, options = {}) {
       });
     }
     bookingPersisted = true;
+    console.log(
+      `[shipping] Shipment booked order=${order.orderNumber} courier_name=${bookedCourierName} awb=${shipment.awb}`,
+    );
 
     let labelUrl = shipment.labelUrl || '';
     let labelError = '';
@@ -1608,6 +1936,7 @@ export async function processNimbusPostWebhook(payload) {
 
 export default {
   getServiceability,
+  resolveShipmentCourierForOrder,
   createOrderShipment,
   retryOrderShipmentLabel,
   trackShipment,

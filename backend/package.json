@@ -16,7 +16,8 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:admin": "node tests/admin-ui-contract.mjs",
     "test:webhook": "node tests/webhook-contract.mjs",
-    "test:shipping": "node tests/shipping-contract.mjs"
+    "test:shipping": "node tests/shipping-contract.mjs",
+    "verify:shipping": "node scripts/verify-nimbuspost.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

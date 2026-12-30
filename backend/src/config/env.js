@@ -36,6 +36,20 @@ function toNumber(name, fallback, { min = -Infinity, max = Infinity, integer = f
   return value;
 }
 
+function parseCourierList(raw) {
+  const seen = new Set();
+  const tokens = [];
+  for (const entry of String(raw ?? '').split(',')) {
+    const token = entry.trim().toLowerCase();
+    if (!token) continue;
+    const key = token.replace(/[^a-z0-9]+/g, '');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    tokens.push(token);
+  }
+  return tokens;
+}
+
 const nodeEnv = (process.env.NODE_ENV || 'development').trim().toLowerCase();
 const isProd = nodeEnv === 'production';
 
@@ -188,6 +202,16 @@ if (nimbusPostPickupPincode && !/^[1-8]\d{5}$/.test(nimbusPostPickupPincode)) {
   throw new ConfigError('NIMBUSPOST_PICKUP_PINCODE must be a valid 6-digit Indian pincode');
 }
 
+// Ekart is excluded by default even when the environment variable is not set.
+const nimbusPostBlockedCouriers = parseCourierList(
+  process.env.NIMBUSPOST_BLOCKED_COURIERS === undefined
+    ? 'ekart'
+    : process.env.NIMBUSPOST_BLOCKED_COURIERS,
+);
+const nimbusPostPreferredCouriers = parseCourierList(
+  process.env.NIMBUSPOST_PREFERRED_COURIERS || '',
+);
+
 const adminEmails = (process.env.ADMIN_EMAILS || '')
   .split(',')
   .map((email) => email.trim().toLowerCase())
@@ -235,6 +259,8 @@ const config = {
     pickupPincode: nimbusPostPickupPincode,
     baseUrl: nimbusPostBaseUrl,
     webhookSecret: nimbusPostWebhookSecret,
+    blockedCouriers: nimbusPostBlockedCouriers,
+    preferredCouriers: nimbusPostPreferredCouriers,
     trackingCacheMinutes: toNumber('NIMBUSPOST_TRACKING_CACHE_MINUTES', 5, {
       min: 0,
       max: 60,

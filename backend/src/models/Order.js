@@ -296,6 +296,8 @@ const orderSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    courier_name: { type: String, trim: true, maxlength: 80 },
+    awb: { type: String, trim: true, maxlength: 80 },
     tracking: {
       provider: { type: String, trim: true, maxlength: 40 },
       courier: { type: String, trim: true, maxlength: 80 },
