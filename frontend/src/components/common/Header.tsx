@@ -1,11 +1,12 @@
-import { Menu, Search, ShoppingBag, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAuthModal } from '../../context/AuthModalContext';
 import { useCart } from '../../context/CartContext';
 import { initialsOf } from '../../lib/format';
+import { AdminViewSwitcher } from './AdminViewSwitcher';
 import { Logo } from './Logo';
 
 const NAV_LINKS = [
@@ -17,6 +18,8 @@ const NAV_LINKS = [
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,7 +29,26 @@ export function Header() {
 
   useEffect(() => {
     setMobileOpen(false);
+    setAccountOpen(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!accountOpen) return undefined;
+    const onPointerDown = (event: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountOpen]);
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
@@ -126,22 +148,60 @@ export function Header() {
             </form>
 
             {user ? (
-              <Link
-                to="/account"
-                className="flex items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 text-plum-800 transition hover:bg-plum-100"
-                aria-label="My account"
-              >
-                <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-plum-800 text-xs font-bold text-white">
-                  {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    initialsOf(user.name)
-                  )}
-                </span>
-                <span className="hidden max-w-[90px] truncate text-sm font-semibold xl:block">
-                  {user.name.split(' ')[0]}
-                </span>
-              </Link>
+              <div className="relative" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen((open) => !open)}
+                  className="flex items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 text-plum-800 transition hover:bg-plum-100"
+                  aria-label="Account menu"
+                  aria-haspopup="menu"
+                  aria-expanded={accountOpen}
+                >
+                  <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-plum-800 text-xs font-bold text-white">
+                    {user.avatarUrl ? (
+                      <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      initialsOf(user.name)
+                    )}
+                  </span>
+                  <span className="hidden max-w-[90px] truncate text-sm font-semibold xl:block">
+                    {user.name.split(' ')[0]}
+                  </span>
+                </button>
+
+                {accountOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Account menu"
+                    className="absolute top-full right-0 z-50 mt-2 w-64 rounded-2xl border border-plum-900/10 bg-white p-2 shadow-xl"
+                  >
+                    <div className="px-2.5 py-2">
+                      <p className="truncate text-sm font-bold text-plum-950">{user.name}</p>
+                      {user.email || user.phone ? (
+                        <p className="truncate text-[11px] text-plum-500">
+                          {user.email || user.phone}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="border-t border-plum-900/10 pt-1">
+                      <Link
+                        to="/account"
+                        role="menuitem"
+                        onClick={() => setAccountOpen(false)}
+                        className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-plum-800 transition hover:bg-plum-50"
+                      >
+                        <UserRound className="h-4 w-4" aria-hidden="true" />
+                        My Account
+                      </Link>
+                      {user.role === 'admin' ? (
+                        <div className="mt-1 px-1 pb-1">
+                          <AdminViewSwitcher onNavigate={() => setAccountOpen(false)} />
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             ) : (
               <button
                 type="button"
@@ -260,6 +320,9 @@ export function Header() {
                     <p className="text-sm text-plum-600">
                       Signed in as <span className="font-bold text-plum-950">{user.name}</span>
                     </p>
+                    {user.role === 'admin' ? (
+                      <AdminViewSwitcher onNavigate={() => setMobileOpen(false)} />
+                    ) : null}
                     <Link
                       to="/account"
                       onClick={() => setMobileOpen(false)}

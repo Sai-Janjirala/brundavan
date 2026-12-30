@@ -49,6 +49,11 @@ const AdminInventoryLogsPage = lazy(() =>
     default: module.AdminInventoryLogsPage,
   })),
 );
+const AdminSettingsPage = lazy(() =>
+  import('./pages/admin/AdminSettingsPage').then((module) => ({
+    default: module.AdminSettingsPage,
+  })),
+);
 
 function Storefront() {
   return (
@@ -79,9 +84,10 @@ function Storefront() {
                 >
                   <Route index element={<AdminDashboardPage />} />
                   <Route path="products" element={<AdminProductsPage />} />
-                  <Route path="categories" element={<AdminCategoriesPage />} />
                   <Route path="orders" element={<AdminOrdersPage />} />
                   <Route path="orders/:id" element={<AdminOrderDetailPage />} />
+                  <Route path="settings" element={<AdminSettingsPage />} />
+                  <Route path="categories" element={<AdminCategoriesPage />} />
                   <Route path="inventory" element={<AdminInventoryLogsPage />} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Route>

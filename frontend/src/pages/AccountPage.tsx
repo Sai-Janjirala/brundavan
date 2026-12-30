@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AddressModal } from '../components/checkout/AddressModal';
+import { AdminViewSwitcher } from '../components/common/AdminViewSwitcher';
 import { AuthGate } from '../components/common/AuthGate';
 import { EmptyState, Spinner } from '../components/common/ui';
 import { useAuth } from '../context/AuthContext';
@@ -148,6 +149,11 @@ function AccountContent() {
               ) : null}
             </dl>
 
+            {user.role === 'admin' ? (
+              <div className="mt-5 text-left">
+                <AdminViewSwitcher />
+              </div>
+            ) : null}
             <Link to="/orders" className="btn-outline mt-5 w-full">
               <Package className="h-4 w-4" aria-hidden="true" />
               My Orders

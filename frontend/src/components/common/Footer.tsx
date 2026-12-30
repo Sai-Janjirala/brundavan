@@ -34,15 +34,33 @@ export function Footer() {
             Handpicked sarees and handloom weaves from the looms of Telangana and across India —
             delivered to your doorstep with love.
           </p>
-          <a
-            href={whatsappUrl('Hello Brundavan Fashions! I have a question about your sarees.')}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#1fa855]/15 px-4 py-2 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/30 transition hover:bg-emerald-400/20"
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            Chat with us on WhatsApp
-          </a>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <a
+              href={whatsappUrl('Hello Brundavan Fashions! I have a question about your sarees.')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#1fa855]/15 px-4 py-2 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/30 transition hover:bg-emerald-400/20"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              WhatsApp
+            </a>
+            <a
+              href="https://instagram.com/brundavanfashions_wgl"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-cream-100 ring-1 ring-white/20 transition hover:bg-white/20"
+            >
+              @brundavanfashions_wgl
+            </a>
+            <a
+              href="https://www.youtube.com/@brundavanfashions1_wgl"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-cream-100 ring-1 ring-white/20 transition hover:bg-white/20"
+            >
+              YouTube
+            </a>
+          </div>
         </div>
 
         <div>
