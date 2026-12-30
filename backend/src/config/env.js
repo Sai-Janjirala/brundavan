@@ -53,13 +53,42 @@ function parseCourierList(raw) {
 const nodeEnv = (process.env.NODE_ENV || 'development').trim().toLowerCase();
 const isProd = nodeEnv === 'production';
 
-const corsOrigins = (process.env.CORS_ORIGINS || (isProd ? '' : 'http://localhost:5173'))
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+function parseCorsOrigin(raw) {
+  const trimmed = String(raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  let url;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new ConfigError(
+      `Invalid CORS origin "${raw}". Use absolute http(s) origins separated by commas.`,
+    );
+  }
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname && url.pathname !== '/')
+  ) {
+    throw new ConfigError(
+      `Invalid CORS origin "${raw}". Use only scheme + host[:port], separated by commas, with no path.`,
+    );
+  }
+  return url.origin;
+}
+
+const rawCorsOrigins =
+  process.env.CORS_ORIGINS ||
+  process.env.CORS_ORIGIN ||
+  (isProd ? '' : 'http://localhost:5173');
+const corsOrigins = rawCorsOrigins.split(',').map(parseCorsOrigin).filter(Boolean);
 
 if (isProd && corsOrigins.length === 0) {
-  throw new ConfigError('CORS_ORIGINS must contain at least one allowed origin in production');
+  throw new ConfigError(
+    'CORS_ORIGINS (or CORS_ORIGIN) must contain at least one allowed origin in production',
+  );
 }
 if (corsOrigins.length === 0) {
   corsOrigins.push('http://localhost:5173');
@@ -228,6 +257,9 @@ if (nimbusPostWebhookSecret && PLACEHOLDER_PATTERN.test(nimbusPostWebhookSecret)
   throw new ConfigError(
     'NIMBUSPOST_WEBHOOK_SECRET is still a placeholder value. Set the real webhook secret in backend/.env.',
   );
+}
+if (isProd && !nimbusPostWebhookSecret) {
+  throw new ConfigError('NIMBUSPOST_WEBHOOK_SECRET is required in production');
 }
 
 const config = {

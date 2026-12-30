@@ -15,8 +15,8 @@ services:
         value: "10000"
       - key: TRUST_PROXY
         value: "true"
-      # Comma-separated exact browser origins (Netlify site + Cloudflare Pages + custom domain), no trailing slash.
-      # Example: https://brundavan.netlify.app,https://<project-name>.pages.dev,https://brundavanfashions.in,https://www.brundavanfashions.in
+      # Comma-separated exact browser origins (Cloudflare Pages + custom domain), no trailing slash.
+      # Example: https://brundavan.pages.dev,https://brundavanfashions.in,https://www.brundavanfashions.in
       - key: CORS_ORIGINS
         sync: false
       - key: MONGODB_URI
@@ -67,7 +67,8 @@ services:
         value: ekart
       - key: NIMBUSPOST_PREFERRED_COURIERS
         sync: false
-      # Optional: shared secret for POST /api/shipping/webhook/nimbuspost
+      # Shared secret for POST /api/shipping/webhook/nimbuspost (x-nimbuspost-signature).
+      # Required in production; generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
       - key: NIMBUSPOST_WEBHOOK_SECRET
         sync: false
       - key: GOOGLE_CLIENT_ID

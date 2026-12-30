@@ -575,19 +575,21 @@ try {
     const env = {
       ...process.env,
       NODE_ENV: 'production',
-      CORS_ORIGINS: 'https://brundavan.vercel.app',
+      CORS_ORIGINS: 'https://brundavan.pages.dev',
       MONGODB_URI: 'mongodb://127.0.0.1:27017/brundavan',
       JWT_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef',
       RAZORPAY_KEY_ID: 'rzp_test_dummy',
       RAZORPAY_KEY_SECRET: 'dummysecret',
-      OTP_PROVIDER: 'msg91',
+      OTP_PROVIDER: 'none',
       DEV_MOCK_OTP: 'false',
-      MSG91_AUTH_KEY: 'dummy',
-      MSG91_TEMPLATE_ID: 'dummy',
       IMAGE_STORAGE: 'cloudinary',
       CLOUDINARY_CLOUD_NAME: 'dummy',
       CLOUDINARY_API_KEY: 'dummy',
       CLOUDINARY_API_SECRET: 'dummy',
+      NIMBUSPOST_API_KEY: 'dummy',
+      NIMBUSPOST_API_SECRET: 'dummy',
+      NIMBUSPOST_WAREHOUSE_NAME: 'dummy',
+      NIMBUSPOST_WEBHOOK_SECRET: 'dummy_webhook_secret',
     };
     delete env.RAZORPAY_WEBHOOK_SECRET;
     const result = spawnSync(process.execPath, ['-e', "import('./src/config/env.js')"], {
@@ -597,6 +599,80 @@ try {
     });
     assert.notEqual(result.status, 0);
     assert.ok(`${result.stdout}\n${result.stderr}`.includes('RAZORPAY_WEBHOOK_SECRET is required in production'));
+  });
+
+  await check('production config requires NIMBUSPOST_WEBHOOK_SECRET and validates CORS origins', async () => {
+    const baseEnv = {
+      ...process.env,
+      NODE_ENV: 'production',
+      MONGODB_URI: 'mongodb://127.0.0.1:27017/brundavan',
+      JWT_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef',
+      RAZORPAY_KEY_ID: 'rzp_test_dummy',
+      RAZORPAY_KEY_SECRET: 'dummysecret',
+      RAZORPAY_WEBHOOK_SECRET: 'dummy_webhook_secret',
+      OTP_PROVIDER: 'none',
+      DEV_MOCK_OTP: 'false',
+      IMAGE_STORAGE: 'cloudinary',
+      CLOUDINARY_CLOUD_NAME: 'dummy',
+      CLOUDINARY_API_KEY: 'dummy',
+      CLOUDINARY_API_SECRET: 'dummy',
+      NIMBUSPOST_API_KEY: 'dummy',
+      NIMBUSPOST_API_SECRET: 'dummy',
+      NIMBUSPOST_WAREHOUSE_NAME: 'dummy',
+    };
+    const missingWebhookEnv = { ...baseEnv, CORS_ORIGINS: 'https://brundavan.pages.dev' };
+    delete missingWebhookEnv.NIMBUSPOST_WEBHOOK_SECRET;
+    const missingWebhook = spawnSync(
+      process.execPath,
+      ['-e', "import('./src/config/env.js')"],
+      { cwd: backendDir, env: missingWebhookEnv, encoding: 'utf8' },
+    );
+    assert.notEqual(missingWebhook.status, 0);
+    assert.ok(
+      `${missingWebhook.stdout}\n${missingWebhook.stderr}`.includes(
+        'NIMBUSPOST_WEBHOOK_SECRET is required in production',
+      ),
+    );
+
+    const aliasResult = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        "import('./src/config/env.js').then(({ default: c }) => console.log(JSON.stringify(c.corsOrigins)))",
+      ],
+      {
+        cwd: backendDir,
+        env: {
+          ...baseEnv,
+          NIMBUSPOST_WEBHOOK_SECRET: 'dummy_webhook_secret',
+          CORS_ORIGINS: '',
+          CORS_ORIGIN: 'https://brundavan.pages.dev/',
+        },
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(aliasResult.status, 0, `${aliasResult.stdout}\n${aliasResult.stderr}`);
+    assert.deepEqual(JSON.parse(aliasResult.stdout.trim().split('\n').at(-1)), [
+      'https://brundavan.pages.dev',
+    ]);
+
+    const invalidOrigin = spawnSync(
+      process.execPath,
+      ['-e', "import('./src/config/env.js')"],
+      {
+        cwd: backendDir,
+        env: {
+          ...baseEnv,
+          NIMBUSPOST_WEBHOOK_SECRET: 'dummy_webhook_secret',
+          CORS_ORIGINS: 'https://brundavan.pages.dev/shop',
+        },
+        encoding: 'utf8',
+      },
+    );
+    assert.notEqual(invalidOrigin.status, 0);
+    assert.ok(
+      `${invalidOrigin.stdout}\n${invalidOrigin.stderr}`.includes('Invalid CORS origin'),
+    );
   });
 } catch (error) {
   console.error(error?.stack || error);
