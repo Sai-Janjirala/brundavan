@@ -1,8 +1,11 @@
-import { connectDB, disconnectDB } from '../config/db.js';
-import config from '../config/env.js';
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
+import { assertSeedAllowed, SeedRefusedError } from './seedGuard.js';
+
+let config = null;
+let connectDB = null;
+let disconnectDB = null;
 
 const DEFAULT_CATEGORIES = [
   {
@@ -142,35 +145,10 @@ async function seedAdmin() {
   const email = config.admin.email;
   const existing = await User.findOne({ email });
 
+  // Never overwrite an existing account's password, role, name, or phone.
+  // Seed is create-only so re-running it cannot clobber real client accounts.
   if (existing) {
-    const originalPhone = existing.phone;
-
-    existing.name = config.admin.name;
-    existing.role = 'admin';
-    existing.isActive = true;
-    if (!existing.emailVerifiedAt) existing.emailVerifiedAt = new Date();
-    if (config.admin.password) existing.password = config.admin.password;
-
-    const providers = new Set(Array.isArray(existing.authProviders) ? existing.authProviders : []);
-    if (config.admin.password) providers.add('password');
-    existing.authProviders = [...providers];
-
-    if (!existing.phone && config.admin.phone) existing.phone = config.admin.phone;
-
-    try {
-      await existing.save();
-    } catch (error) {
-      if (error?.code === 11000 && (error?.keyPattern?.phone || error?.keyValue?.phone)) {
-        console.warn(
-          `[seed] Phone ${config.admin.phone} is already used by another account; keeping the admin's existing phone.`,
-        );
-        existing.phone = originalPhone || undefined;
-        await existing.save();
-      } else {
-        throw error;
-      }
-    }
-    return { user: existing, created: false };
+    return { user: existing, created: false, skipped: true };
   }
 
   if (!config.admin.password) {
@@ -185,7 +163,7 @@ async function seedAdmin() {
     role: 'admin',
     emailVerifiedAt: new Date(),
   });
-  return { user, created: true };
+  return { user, created: true, skipped: false };
 }
 
 async function seedCategories() {
@@ -248,6 +226,16 @@ async function seedDemoProducts() {
 }
 
 async function seed() {
+  assertSeedAllowed();
+
+  const [dbModule, envModule] = await Promise.all([
+    import('../config/db.js'),
+    import('../config/env.js'),
+  ]);
+  connectDB = dbModule.connectDB;
+  disconnectDB = dbModule.disconnectDB;
+  config = envModule.default;
+
   await connectDB();
   try {
     const admin = await seedAdmin();
@@ -255,7 +243,7 @@ async function seed() {
     const products = await seedDemoProducts();
 
     console.log(
-      `[seed] Admin ${admin.created ? 'created' : 'updated'}: ${admin.user.email}`,
+      `[seed] Admin ${admin.created ? 'created' : 'skipped (already exists)'}: ${admin.user.email}`,
     );
     console.log(
       `[seed] Categories: ${
@@ -276,6 +264,10 @@ async function seed() {
 }
 
 seed().catch((error) => {
-  console.error('[seed] Failed:', error);
+  if (error instanceof SeedRefusedError) {
+    console.error(`[seed] ${error.message}`);
+  } else {
+    console.error('[seed] Failed:', error?.message || error);
+  }
   process.exitCode = 1;
 });

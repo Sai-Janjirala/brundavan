@@ -58,6 +58,8 @@ export function getNimbusPostStatus() {
     pickupPincode: config.nimbuspost.pickupPincode || '',
     webhookConfigured: isNimbusPostWebhookConfigured(),
     baseUrl: config.nimbuspost.baseUrl,
+    blockedCouriers: [...config.nimbuspost.blockedCouriers],
+    preferredCouriers: [...config.nimbuspost.preferredCouriers],
   };
 }
 

@@ -18,6 +18,7 @@ import {
 
 const router = Router();
 
+router.get('/config', authController.getAuthConfig);
 router.post('/register', authLimiter, registerValidator, validate, authController.register);
 router.post('/login', authLimiter, loginValidator, validate, authController.login);
 router.post('/google', authLimiter, googleLoginValidator, validate, authController.googleLogin);

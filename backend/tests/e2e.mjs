@@ -24,9 +24,9 @@ async function check(name, fn) {
   }
 }
 
-function runSeed(extraEnv) {
+function runSeed(extraEnv, args = []) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['src/seed/seed.js'], {
+    const child = spawn(process.execPath, ['src/seed/seed.js', ...args], {
       cwd: backendDir,
       env: {
         ...process.env,
@@ -55,10 +55,11 @@ try {
   console.log('MongoMemoryReplSet ready:', uri);
   const dbName = 'brundavan_e2e';
   process.env.MONGODB_URI = uri;
-  delete process.env.MONGODB_DB_NAME;
+  process.env.MONGODB_DB_NAME = dbName;
   process.env.NODE_ENV = 'test';
   process.env.JWT_SECRET = 'e2e-test-secret-that-is-definitely-long-enough-123456';
   process.env.CORS_ORIGINS = 'http://localhost:5173';
+  process.env.OTP_PROVIDER = 'mock';
   process.env.DEV_MOCK_OTP = 'true';
   process.env.RATE_LIMIT_MAX = '5000';
   process.env.AUTH_RATE_LIMIT_MAX = '1000';
@@ -74,12 +75,16 @@ try {
   process.env.COD_FEE = '0';
   process.env.MAX_QTY_PER_ITEM = '10';
   process.env.ADMIN_EMAIL = 'seedadmin@test.local';
+  process.env.ADMIN_EMAILS =
+    ' Promoted.Admin@Test.Local , otp.admin@test.local , login.admin@test.local , session.admin@test.local ';
   process.env.ADMIN_PHONE = '9000000001';
   process.env.ADMIN_PASSWORD = 'SeedAdmin@123';
   process.env.ADMIN_NAME = 'Seed Admin';
 
   const { default: app } = await import(`${root}/app.js`);
+  const { default: config } = await import(`${root}/config/env.js`);
   const { connectDB } = await import(`${root}/config/db.js`);
+  const { signAuthToken } = await import(`${root}/utils/token.js`);
   const { default: User } = await import(`${root}/models/User.js`);
   const { default: Product } = await import(`${root}/models/Product.js`);
   const { default: Order } = await import(`${root}/models/Order.js`);
@@ -165,6 +170,160 @@ try {
   await check('admin guard blocks customer with 403', async () => {
     const res = await api('/api/admin/stats', { token: customerToken });
     assert.equal(res.status, 403);
+  });
+
+  await check('admin can list users and grant or revoke admin role', async () => {
+    const forbiddenList = await api('/api/admin/users', { token: otherToken });
+    assert.equal(forbiddenList.status, 403);
+
+    const list = await api('/api/admin/users?search=vikram@test.local', { token: adminToken });
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    assert.equal(list.body.data.items.length, 1);
+    assert.equal(list.body.data.items[0].email, 'vikram@test.local');
+    const vikramId = list.body.data.items[0].id;
+
+    const selfDemote = await api(`/api/admin/users/${adminUser._id}/role`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'customer' },
+    });
+    assert.equal(selfDemote.status, 400, JSON.stringify(selfDemote.body));
+
+    const promote = await api(`/api/admin/users/${vikramId}/role`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'admin' },
+    });
+    assert.equal(promote.status, 200, JSON.stringify(promote.body));
+    assert.equal(promote.body.data.user.role, 'admin');
+
+    const promotedStats = await api('/api/admin/stats', { token: otherToken });
+    assert.equal(promotedStats.status, 200, JSON.stringify(promotedStats.body));
+
+    const demote = await api(`/api/admin/users/${vikramId}/role`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'customer' },
+    });
+    assert.equal(demote.status, 200, JSON.stringify(demote.body));
+    assert.equal(demote.body.data.user.role, 'customer');
+
+    const demotedStats = await api('/api/admin/stats', { token: otherToken });
+    assert.equal(demotedStats.status, 403);
+  });
+
+  await check('ADMIN_EMAILS creates new matching accounts as admin and grants admin access', async () => {
+    const email = 'promoted.admin@test.local';
+    const reg = await api('/api/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Promoted Admin',
+        email,
+        password: 'PromotedAdmin@123',
+        role: 'customer',
+      },
+    });
+    assert.equal(reg.status, 201, JSON.stringify(reg.body));
+    assert.equal(reg.body.data.user.role, 'admin');
+
+    const jwtPayload = JSON.parse(
+      Buffer.from(reg.body.data.token.split('.')[1], 'base64url').toString('utf8'),
+    );
+    assert.equal(jwtPayload.role, 'admin');
+
+    const persisted = await User.findOne({ email });
+    assert.equal(persisted.role, 'admin');
+
+    const stats = await api('/api/admin/stats', { token: reg.body.data.token });
+    assert.equal(stats.status, 200);
+
+    const spoofed = await api('/api/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Role Spoof',
+        email: 'role.spoof@test.local',
+        password: 'RoleSpoof@123',
+        role: 'admin',
+      },
+    });
+    assert.equal(spoofed.status, 201, JSON.stringify(spoofed.body));
+    assert.equal(spoofed.body.data.user.role, 'customer', 'client-supplied role must be ignored');
+    await User.deleteOne({ email: 'role.spoof@test.local' });
+  });
+
+  await check('ADMIN_EMAIL is always included and existing sessions promote on /auth/me', async () => {
+    assert.ok(config.adminEmails.includes('seedadmin@test.local'));
+
+    const sessionAdmin = await User.create({
+      name: 'Session Admin',
+      email: 'session.admin@test.local',
+      password: 'SessionAdmin@123',
+      role: 'customer',
+    });
+    const token = signAuthToken(sessionAdmin);
+    const me = await api('/api/auth/me', { token });
+    assert.equal(me.status, 200, JSON.stringify(me.body));
+    assert.equal(me.body.data.user.role, 'admin');
+
+    const persisted = await User.findById(sessionAdmin._id);
+    assert.equal(persisted.role, 'admin');
+
+    const stats = await api('/api/admin/stats', { token });
+    assert.equal(stats.status, 200);
+  });
+
+  await check('ADMIN_EMAILS promotes an existing customer to admin on verified password login', async () => {
+    const email = 'login.admin@test.local';
+    await User.create({
+      name: 'Login Admin',
+      email,
+      password: 'LoginAdmin@123',
+      role: 'customer',
+    });
+
+    const login = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'Login.Admin@TEST.local', password: 'LoginAdmin@123' },
+    });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    assert.equal(login.body.data.user.role, 'admin');
+
+    const jwtPayload = JSON.parse(
+      Buffer.from(login.body.data.token.split('.')[1], 'base64url').toString('utf8'),
+    );
+    assert.equal(jwtPayload.role, 'admin');
+
+    const persisted = await User.findOne({ email });
+    assert.equal(persisted.role, 'admin');
+
+    const stats = await api('/api/admin/stats', { token: login.body.data.token });
+    assert.equal(stats.status, 200);
+  });
+
+  await check('ADMIN_EMAILS promotes matching email on verified OTP login', async () => {
+    const phone = '9000000002';
+    await User.create({
+      name: 'OTP Admin',
+      email: 'otp.admin@test.local',
+      phone,
+      role: 'customer',
+      emailVerifiedAt: new Date(),
+      phoneVerifiedAt: new Date(),
+    });
+
+    const sent = await api('/api/auth/otp/send', { method: 'POST', body: { phone } });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.ok(sent.body.data.devOtp);
+
+    const verified = await api('/api/auth/otp/verify', {
+      method: 'POST',
+      body: { phone, otp: sent.body.data.devOtp },
+    });
+    assert.equal(verified.status, 200, JSON.stringify(verified.body));
+    assert.equal(verified.body.data.user.role, 'admin');
+
+    const persisted = await User.findOne({ phone });
+    assert.equal(persisted.role, 'admin');
   });
 
   await check('create categories, reject duplicate name, prevent delete with products later', async () => {
@@ -1168,26 +1327,74 @@ try {
     assert.equal(p1.body.data.product.stock, 8, 'Razorpay orders must not deduct stock before payment');
   });
 
+  await check('seed script refuses without --confirm-seed and in production', async () => {
+    const baseEnv = {
+      MONGODB_URI: uri,
+      MONGODB_DB_NAME: 'brundavan_seed_guard',
+      SEED_DEMO_DATA: 'true',
+      JWT_SECRET: 'seed-test-secret-that-is-definitely-long-enough-123456',
+    };
+
+    const refused = await runSeed(baseEnv);
+    assert.notEqual(refused.code, 0, 'seed must fail without --confirm-seed');
+    assert.match(refused.stderr + refused.stdout, /--confirm-seed/);
+
+    const refusedProd = await runSeed({ ...baseEnv, NODE_ENV: 'production' }, ['--confirm-seed']);
+    assert.notEqual(refusedProd.code, 0, 'seed must fail when NODE_ENV=production');
+    assert.match(refusedProd.stderr + refusedProd.stdout, /production/i);
+  });
+
+  await check('legacy product documents can toggle visibility safely', async () => {
+    const legacyInsert = await Product.collection.insertOne({
+      name: 'Legacy Client Saree',
+      slug: 'legacy-client-saree',
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const legacyId = String(legacyInsert.insertedId);
+
+    const hide = await api(`/api/admin/products/${legacyId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { isActive: false },
+    });
+    assert.equal(hide.status, 200, JSON.stringify(hide.body));
+    assert.equal(hide.body.data.product.isActive, false);
+
+    const publicHidden = await api('/api/products/legacy-client-saree');
+    assert.equal(publicHidden.status, 404, JSON.stringify(publicHidden.body));
+
+    const show = await api(`/api/admin/products/${legacyId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { isActive: true },
+    });
+    assert.equal(show.status, 200, JSON.stringify(show.body));
+    assert.equal(show.body.data.product.isActive, true);
+
+    const publicVisible = await api('/api/products/legacy-client-saree');
+    assert.equal(publicVisible.status, 200, JSON.stringify(publicVisible.body));
+    assert.equal(publicVisible.body.data.product.id, legacyId);
+  });
+
   await check('seed script creates admin, categories and demo products idempotently', async () => {
-    const first = await runSeed({
+    const seedEnv = {
       MONGODB_URI: uri,
       MONGODB_DB_NAME: 'brundavan_seed_e2e',
       SEED_DEMO_DATA: 'true',
       JWT_SECRET: 'seed-test-secret-that-is-definitely-long-enough-123456',
-    });
+    };
+
+    const first = await runSeed(seedEnv, ['--confirm-seed']);
     assert.equal(first.code, 0, first.stderr || first.stdout);
     assert.ok(first.stdout.includes('Admin created'), first.stdout);
     assert.ok(first.stdout.includes('5 created'), first.stdout);
     assert.ok(first.stdout.includes('6 created'), first.stdout);
 
-    const second = await runSeed({
-      MONGODB_URI: uri,
-      MONGODB_DB_NAME: 'brundavan_seed_e2e',
-      SEED_DEMO_DATA: 'true',
-      JWT_SECRET: 'seed-test-secret-that-is-definitely-long-enough-123456',
-    });
+    const second = await runSeed(seedEnv, ['--confirm-seed']);
     assert.equal(second.code, 0, second.stderr || second.stdout);
-    assert.ok(second.stdout.includes('Admin updated'), second.stdout);
+    assert.ok(second.stdout.includes('Admin skipped (already exists)'), second.stdout);
     assert.ok(second.stdout.includes('skipped (categories already exist)'), second.stdout);
     assert.ok(second.stdout.includes('Demo products: skipped (products already exist)'), second.stdout);
   });

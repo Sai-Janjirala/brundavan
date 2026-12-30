@@ -1,5 +1,7 @@
 import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
+import { escapeRegex } from '../utils/escapeRegex.js';
+import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
 import { normalizePhone } from '../utils/phone.js';
 
 const MAX_ADDRESSES = 10;
@@ -29,6 +31,24 @@ export function serializeUser(user) {
     ...raw,
     id: raw.id || (raw._id ? String(raw._id) : undefined),
     addresses: Array.isArray(raw.addresses) ? raw.addresses.map(serializeAddress) : [],
+  };
+}
+
+export function serializeAdminUser(user) {
+  const raw = typeof user.toJSON === 'function' ? user.toJSON() : { ...(user || {}) };
+  return {
+    id: raw.id || (raw._id ? String(raw._id) : undefined),
+    name: raw.name || '',
+    email: raw.email || '',
+    phone: raw.phone || '',
+    role: raw.role || 'customer',
+    isActive: raw.isActive !== false,
+    authProviders: Array.isArray(raw.authProviders) ? raw.authProviders : [],
+    emailVerifiedAt: raw.emailVerifiedAt || null,
+    phoneVerifiedAt: raw.phoneVerifiedAt || null,
+    lastLoginAt: raw.lastLoginAt || null,
+    createdAt: raw.createdAt || null,
+    updatedAt: raw.updatedAt || null,
   };
 }
 
@@ -113,4 +133,56 @@ export async function deleteAddress(userId, addressId) {
   address.deleteOne();
   await user.save();
   return serializeAddresses(user);
+}
+
+export async function listUsers(query = {}) {
+  const { page, limit, skip } = getPagination(query, { defaultLimit: 20, maxLimit: 100 });
+  const filter = {};
+  if (query.role) filter.role = query.role;
+
+  const search = typeof query.search === 'string' ? query.search.trim() : '';
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), 'i');
+    filter.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }];
+  }
+
+  const [users, total] = await Promise.all([
+    User.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit),
+    User.countDocuments(filter),
+  ]);
+
+  return {
+    items: users.map(serializeAdminUser),
+    pagination: buildPaginationMeta({ page, limit, total }),
+  };
+}
+
+export async function updateUserRole(userId, role, actorId) {
+  if (!['customer', 'admin'].includes(role)) {
+    throw ApiError.unprocessable('Role must be customer or admin.');
+  }
+
+  const user = await loadUser(userId);
+  if (String(user._id) === String(actorId) && role !== 'admin') {
+    throw ApiError.badRequest('You cannot remove your own admin access.');
+  }
+
+  if (user.role === 'admin' && role !== 'admin') {
+    const otherAdmins = await User.countDocuments({
+      role: 'admin',
+      _id: { $ne: user._id },
+    });
+    if (otherAdmins === 0) {
+      throw ApiError.badRequest('At least one admin account must remain.');
+    }
+  }
+
+  if (user.role !== role) {
+    user.role = role;
+    await user.save({ validateBeforeSave: false });
+  }
+  return serializeAdminUser(user);
 }

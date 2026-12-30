@@ -343,12 +343,25 @@ try {
     token: adminToken,
   });
   assert.equal(deleteProduct.status, 200, JSON.stringify(deleteProduct.body));
+  assert.equal(deleteProduct.body.data.id, product.id);
+  const hiddenProduct = await api(`/api/admin/products/${product.id}`, { token: adminToken });
+  assert.equal(hiddenProduct.status, 200, JSON.stringify(hiddenProduct.body));
+  assert.equal(hiddenProduct.body.data.product.isActive, false);
+  assert.equal(hiddenProduct.body.data.product.images[0].publicId, uploaded.publicId);
+  const publicHidden = await api(`/api/products/${product.slug}`);
+  assert.equal(publicHidden.status, 404, JSON.stringify(publicHidden.body));
   const deleteCategory = await api(`/api/admin/categories/${category.id}`, {
     method: 'DELETE',
     token: adminToken,
   });
   assert.equal(deleteCategory.status, 200, JSON.stringify(deleteCategory.body));
-  console.log('PASS delete product/category');
+  assert.equal(deleteCategory.body.data.id, category.id);
+  const hiddenCategory = await api(`/api/admin/categories/${category.id}`, {
+    token: adminToken,
+  });
+  assert.equal(hiddenCategory.status, 200, JSON.stringify(hiddenCategory.body));
+  assert.equal(hiddenCategory.body.data.category.isActive, false);
+  console.log('PASS soft-hide product/category (documents and media retained)');
 
   console.log('\nAll admin UI contract checks passed.');
 } catch (error) {

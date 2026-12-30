@@ -10,13 +10,16 @@
   },
   "scripts": {
     "dev": "node --watch src/server.js",
+    "dev:local": "node scripts/dev-local.mjs",
     "start": "node src/server.js",
     "seed": "node src/seed/seed.js",
+    "db:export-products": "node scripts/export-products.mjs",
     "test": "node tests/e2e.mjs && node tests/admin-ui-contract.mjs && node tests/webhook-contract.mjs && node tests/shipping-contract.mjs",
     "test:e2e": "node tests/e2e.mjs",
     "test:admin": "node tests/admin-ui-contract.mjs",
     "test:webhook": "node tests/webhook-contract.mjs",
-    "test:shipping": "node tests/shipping-contract.mjs"
+    "test:shipping": "node tests/shipping-contract.mjs",
+    "verify:shipping": "node scripts/verify-nimbuspost.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

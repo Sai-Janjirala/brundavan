@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import { applyAdminEmailRole, isAdminEmail } from '../utils/admin.js';
 import ApiError from '../utils/ApiError.js';
 import { normalizePhone } from '../utils/phone.js';
 import { signAuthToken } from '../utils/token.js';
@@ -49,7 +50,7 @@ export async function registerWithEmail({ name, email, password, phone }) {
       email: normalizedEmail,
       phone: normalizedPhone || undefined,
       password,
-      role: 'customer',
+      role: isAdminEmail(normalizedEmail) ? 'admin' : 'customer',
       lastLoginAt: new Date(),
     });
     return authResult(user);
@@ -81,6 +82,7 @@ export async function loginWithEmail({ email, password }) {
 
   ensureActive(user);
 
+  applyAdminEmailRole(user, normalizedEmail);
   user.lastLoginAt = new Date();
   await user.save({ validateBeforeSave: false });
 
@@ -94,6 +96,7 @@ export async function loginWithGoogle({ idToken }) {
   let user = await User.findOne({ googleId: profile.googleId });
   if (user) {
     ensureActive(user);
+    applyAdminEmailRole(user, profile.email);
     if (!user.emailVerifiedAt) user.emailVerifiedAt = now;
     if (!user.avatarUrl && profile.avatarUrl) user.avatarUrl = profile.avatarUrl;
     user.lastLoginAt = now;
@@ -108,6 +111,7 @@ export async function loginWithGoogle({ idToken }) {
       throw ApiError.conflict('This email is already linked to a different Google account.');
     }
     user.googleId = profile.googleId;
+    applyAdminEmailRole(user, profile.email);
     if (!user.emailVerifiedAt) user.emailVerifiedAt = now;
     if (!user.avatarUrl && profile.avatarUrl) user.avatarUrl = profile.avatarUrl;
     user.lastLoginAt = now;
@@ -122,7 +126,7 @@ export async function loginWithGoogle({ idToken }) {
       googleId: profile.googleId,
       emailVerifiedAt: now,
       avatarUrl: profile.avatarUrl || '',
-      role: 'customer',
+      role: isAdminEmail(profile.email) ? 'admin' : 'customer',
       lastLoginAt: now,
     });
     return authResult(user);
@@ -170,6 +174,7 @@ export async function loginWithPhoneOtp({ phone, otp, name }) {
 
   if (!created) {
     ensureActive(user);
+    applyAdminEmailRole(user);
     if (!user.phoneVerifiedAt) user.phoneVerifiedAt = verifiedAt;
     user.lastLoginAt = now;
     await user.save();

@@ -15,8 +15,8 @@ services:
         value: "10000"
       - key: TRUST_PROXY
         value: "true"
-      # Comma-separated exact browser origins (Netlify site + Cloudflare Pages + custom domain), no trailing slash.
-      # Example: https://brundavan.netlify.app,https://<project-name>.pages.dev,https://brundavanfashions.in,https://www.brundavanfashions.in
+      # Comma-separated exact browser origins (Cloudflare Pages + custom domain), no trailing slash.
+      # Example: https://brundavan.pages.dev,https://brundavanfashions.in,https://www.brundavanfashions.in
       - key: CORS_ORIGINS
         sync: false
       - key: MONGODB_URI
@@ -63,7 +63,12 @@ services:
         value: "5"
       - key: NIMBUSPOST_TRACKING_CACHE_MINUTES
         value: "5"
-      # Optional: shared secret for POST /api/shipping/webhook/nimbuspost
+      - key: NIMBUSPOST_BLOCKED_COURIERS
+        value: ekart
+      - key: NIMBUSPOST_PREFERRED_COURIERS
+        sync: false
+      # Shared secret for POST /api/shipping/webhook/nimbuspost (x-nimbus-signature, legacy alias x-nimbuspost-signature).
+      # Required in production; generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
       - key: NIMBUSPOST_WEBHOOK_SECRET
         sync: false
       - key: GOOGLE_CLIENT_ID
@@ -80,19 +85,18 @@ services:
         value: brundavan
       - key: MAX_UPLOAD_SIZE_MB
         value: "5"
+      # Phone OTP is optional. 'none' keeps email/password + Google sign-in working
+      # without SMS credentials. To enable phone OTP later, set OTP_PROVIDER to
+      # 'msg91' (or 'twilio') and add the provider keys in the Render dashboard.
       - key: OTP_PROVIDER
-        value: msg91
+        value: none
       - key: DEV_MOCK_OTP
         value: "false"
-      - key: MSG91_AUTH_KEY
-        sync: false
-      - key: MSG91_TEMPLATE_ID
-        sync: false
-      - key: MSG91_SENDER_ID
-        value: BRNDVN
       - key: ADMIN_NAME
         value: Brundavan Admin
       - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_EMAILS
         sync: false
       - key: ADMIN_PHONE
         sync: false

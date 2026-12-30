@@ -1,6 +1,6 @@
 import { body, param, query } from 'express-validator';
 
-import { toNumeric } from './helpers.js';
+import { toBooleanValue, toNumeric } from './helpers.js';
 
 const PINCODE_PATTERN = /^[1-8]\d{5}$/;
 const AWB_PATTERN = /^[A-Za-z0-9-]{4,40}$/;
@@ -9,6 +9,20 @@ const sanitizePincode = (value) =>
   typeof value === 'string' || typeof value === 'number'
     ? String(value).replace(/[\s-]/g, '')
     : value;
+
+const sanitizeCourierList = (value) => {
+  if (Array.isArray(value)) return value.join(',');
+  return typeof value === 'string' ? value.trim() : value;
+};
+
+const sanitizeCourierId = (value) => {
+  if (typeof value === 'number') return String(value);
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  }
+  return value;
+};
 
 const toOptionalNumeric = (value) => {
   if (typeof value === 'string' && value.trim() === '') return null;
@@ -61,24 +75,53 @@ export const serviceabilityValidator = [
     .isFloat({ min: 0, max: 10000000 })
     .withMessage('Order amount must be between 0 and 1,00,00,000.')
     .toFloat(),
-];
-
-export const createShipmentValidator = [
-  body('courierId')
-    .optional({ values: 'null' })
-    .customSanitizer((value) => {
-      if (typeof value === 'number') return String(value);
-      if (typeof value === 'string') {
-        const trimmed = value.trim();
-        return trimmed === '' ? null : trimmed;
-      }
-      return value;
-    })
+  query('excludeCouriers')
+    .optional({ values: 'falsy' })
+    .customSanitizer(sanitizeCourierList)
+    .isString()
+    .withMessage('excludeCouriers must be a comma-separated list of courier names or slugs.')
+    .bail()
+    .isLength({ max: 500 })
+    .withMessage('excludeCouriers cannot exceed 500 characters.'),
+  query('courierId')
+    .optional({ values: 'falsy' })
+    .customSanitizer(sanitizeCourierId)
     .isString()
     .withMessage('Courier id must be text.')
     .bail()
     .isLength({ min: 1, max: 40 })
     .withMessage('Courier id must be between 1 and 40 characters.'),
+];
+
+export const createShipmentValidator = [
+  body('courierId')
+    .optional({ values: 'null' })
+    .customSanitizer(sanitizeCourierId)
+    .isString()
+    .withMessage('Courier id must be text.')
+    .bail()
+    .isLength({ min: 1, max: 40 })
+    .withMessage('Courier id must be between 1 and 40 characters.'),
+  body('excludeCouriers')
+    .optional({ values: 'falsy' })
+    .customSanitizer(sanitizeCourierList)
+    .isString()
+    .withMessage('excludeCouriers must be a comma-separated list of courier names or slugs.')
+    .bail()
+    .isLength({ max: 500 })
+    .withMessage('excludeCouriers cannot exceed 500 characters.'),
+  body('allowBlockedCourier')
+    .optional()
+    .customSanitizer(toBooleanValue)
+    .isBoolean()
+    .withMessage('allowBlockedCourier must be true or false.')
+    .toBoolean(),
+  body('dryRun')
+    .optional()
+    .customSanitizer(toBooleanValue)
+    .isBoolean()
+    .withMessage('dryRun must be true or false.')
+    .toBoolean(),
   weightValidator(body, 'weightGrams'),
   dimensionValidator(body, 'lengthCm', 'Length'),
   dimensionValidator(body, 'widthCm', 'Width'),

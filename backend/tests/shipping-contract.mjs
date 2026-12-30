@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -91,6 +92,35 @@ async function handleNimbusRequest(url, init = {}) {
               totalPaise: 9950,
             },
           },
+          {
+            courierId: 'c-ekart',
+            courierCode: 'ekart-1kg',
+            courierName: 'Ekart 1 K.G',
+            courierDisplayName: 'Ekart',
+            courierType: 'surface',
+            tatDays: 1,
+            result: {
+              chargeableGrams: 750,
+              shippingChargesPaise: 5000,
+              codChargesPaise: 0,
+              surchargesPaise: 0,
+              totalPaise: 5000,
+            },
+          },
+          {
+            courierId: 'courier-9',
+            courierCode: 'delhivery-surface',
+            courierName: 'Delhivery',
+            courierType: 'surface',
+            tatDays: 3,
+            result: {
+              chargeableGrams: 750,
+              shippingChargesPaise: 12000,
+              codChargesPaise: 0,
+              surchargesPaise: 0,
+              totalPaise: 12000,
+            },
+          },
         ],
         excluded: [
           {
@@ -113,11 +143,17 @@ async function handleNimbusRequest(url, init = {}) {
     shipmentSequence += 1;
     const awb = `NP00000${shipmentSequence}AWB`;
     const orderId = `np-order-${shipmentSequence}`;
+    const courierNames = {
+      'c-cheap': 'Cheap Express',
+      'c-expensive': 'Expensive Express',
+      'c-ekart': 'Ekart 1 K.G',
+      'courier-9': 'Delhivery',
+    };
     const booking = {
       order_id: orderId,
       awb,
-      courier_id: 'courier-provider-1',
-      courier_name: 'Delhivery',
+      courier_id: body?.courier_id || 'courier-provider-1',
+      courier_name: courierNames[body?.courier_id] || 'Delhivery',
     };
     if (shipmentSequence === 1) {
       booking.label_url = `https://labels.test/${awb}.pdf`;
@@ -223,8 +259,11 @@ try {
   process.env.NIMBUSPOST_BASE_URL = 'https://api-v2.nimbuspost.com/v2';
   process.env.NIMBUSPOST_TRACKING_CACHE_MINUTES = '5';
   process.env.NIMBUSPOST_WEBHOOK_SECRET = WEBHOOK_SECRET;
+  process.env.NIMBUSPOST_BLOCKED_COURIERS = 'ekart';
+  process.env.NIMBUSPOST_PREFERRED_COURIERS = '';
 
   const { default: app } = await import(`${root}/app.js`);
+  const { default: config } = await import(`${root}/config/env.js`);
   const { resetNimbusPostCache } = await import(`${root}/config/nimbuspost.js`);
   const dbModule = await import(`${root}/config/db.js`);
   const { connectDB } = dbModule;
@@ -338,11 +377,19 @@ try {
   assert.equal(serviceData.originPincode, '560001');
   assert.equal(serviceData.paymentMethod, 'cod');
   assert.equal(serviceData.orderAmount, 1499);
-  assert.equal(serviceData.couriers.length, 2);
+  assert.equal(serviceData.couriers.length, 3);
   assert.equal(serviceData.couriers[0].courierId, 'c-cheap');
+  assert.equal(serviceData.couriers[0].courierName, 'Cheap Express');
   assert.equal(serviceData.couriers[0].totalCharge, 99.5);
   assert.equal(serviceData.couriers[0].totalChargePaise, 9950);
+  assert.equal(serviceData.couriers[0].estimatedDays, 5);
   assert.equal(serviceData.couriers[0].estimatedDeliveryDate.length, 10);
+  assert.equal(serviceData.selectedCourier.courierId, 'c-cheap');
+  assert.deepEqual(serviceData.blockedCouriers, ['ekart']);
+  assert.equal(serviceData.blockedCourierCount, 1);
+  assert.ok(
+    serviceData.couriers.every((courier) => !/ekart/i.test(`${courier.courierName} ${courier.courierCode}`)),
+  );
   assert.equal(serviceData.unavailableCount, 1);
   assert.equal(serviceData.unavailableCouriers[0].reason, 'COURIER_DISABLED');
 
@@ -366,6 +413,64 @@ try {
   ]);
   assert.equal(serviceCall.body.orderValuePaise, 149900);
   console.log('PASS serviceability/rates uses PIN code, package and payment mode');
+
+  const excludedServiceability = await api(
+    '/api/shipping/serviceability?pincode=110001&excludeCouriers=Cheap%20Express',
+  );
+  assert.equal(excludedServiceability.status, 200, JSON.stringify(excludedServiceability.body));
+  assert.equal(excludedServiceability.body.data.couriers.length, 2);
+  assert.equal(excludedServiceability.body.data.selectedCourier.courierId, 'courier-9');
+  assert.ok(
+    excludedServiceability.body.data.couriers.every(
+      (courier) => courier.courierId !== 'c-cheap',
+    ),
+  );
+  assert.deepEqual(excludedServiceability.body.data.excludedCouriers, ['cheap express']);
+
+  const requestedServiceability = await api(
+    '/api/shipping/serviceability?pincode=110001&courierId=c-cheap',
+  );
+  assert.equal(requestedServiceability.status, 200, JSON.stringify(requestedServiceability.body));
+  assert.equal(requestedServiceability.body.data.couriers.length, 1);
+  assert.equal(requestedServiceability.body.data.selectedCourier.courierId, 'c-cheap');
+
+  const blockedServiceability = await api(
+    '/api/shipping/serviceability?pincode=110001&courierId=c-ekart',
+  );
+  assert.equal(blockedServiceability.status, 422, JSON.stringify(blockedServiceability.body));
+  assert.equal(blockedServiceability.body.code, 'COURIER_BLOCKED');
+
+  const originalPreferred = config.nimbuspost.preferredCouriers;
+  config.nimbuspost.preferredCouriers = ['expensive'];
+  const preferredServiceability = await api('/api/shipping/serviceability?pincode=110001');
+  assert.equal(preferredServiceability.status, 200, JSON.stringify(preferredServiceability.body));
+  assert.equal(preferredServiceability.body.data.selectedCourier.courierId, 'c-expensive');
+  assert.equal(preferredServiceability.body.data.couriers[0].preferred, true);
+  config.nimbuspost.preferredCouriers = originalPreferred;
+  console.log('PASS serviceability exposes non-blocked options, excludeCouriers, courierId and preferred priority');
+
+  const configCheck = spawnSync(
+    process.execPath,
+    [
+      '-e',
+      "import('./src/config/env.js').then(({ default: c }) => console.log(JSON.stringify({ blocked: c.nimbuspost.blockedCouriers, preferred: c.nimbuspost.preferredCouriers })))",
+    ],
+    {
+      cwd: backendDir,
+      env: {
+        ...process.env,
+        NIMBUSPOST_BLOCKED_COURIERS: ' Ekart , Blue Dart ',
+        NIMBUSPOST_PREFERRED_COURIERS: 'Delhivery, Xpressbees',
+      },
+      encoding: 'utf8',
+    },
+  );
+  assert.equal(configCheck.status, 0, configCheck.stderr);
+  assert.deepEqual(JSON.parse(configCheck.stdout.trim()), {
+    blocked: ['ekart', 'blue dart'],
+    preferred: ['delhivery', 'xpressbees'],
+  });
+  console.log('PASS NIMBUSPOST_BLOCKED_COURIERS and NIMBUSPOST_PREFERRED_COURIERS parse as comma-separated lists');
 
   const badPin = await api('/api/shipping/serviceability?pincode=12');
   assert.equal(badPin.status, 422, JSON.stringify(badPin.body));
@@ -465,6 +570,45 @@ try {
   });
   assert.equal(invalidSignatureRes.status, 400);
 
+  const newFormatPayload = JSON.stringify({
+    event: 'shipment.updated',
+    data: {
+      awb: 'AWB123456',
+      status: 'In transit',
+      location: 'Hyderabad',
+      message: 'Reached sorting facility',
+      scans: [
+        {
+          status: 'In transit',
+          location: 'Hyderabad',
+          message: 'Reached sorting facility',
+          timestamp: '2027-01-06T08:30:00.000Z',
+        },
+      ],
+    },
+  });
+  const newFormatWebhookRes = await originalFetch(`${base}/api/shipping/webhook/nimbuspost`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-nimbus-signature': signWebhook(newFormatPayload),
+    },
+    body: newFormatPayload,
+  });
+  const newFormatWebhookBody = await newFormatWebhookRes.json();
+  assert.equal(newFormatWebhookRes.status, 200, JSON.stringify(newFormatWebhookBody));
+  assert.equal(newFormatWebhookBody.data.updated, true);
+  assert.equal(newFormatWebhookBody.data.status, 'In transit');
+  const afterNewFormatWebhookOrder = await Order.findById(trackingOrder._id);
+  assert.equal(afterNewFormatWebhookOrder.tracking.shipmentStatus, 'In transit');
+  assert.equal(afterNewFormatWebhookOrder.tracking.lastLocation, 'Hyderabad');
+  assert.ok(afterNewFormatWebhookOrder.tracking.lastSyncedAt instanceof Date);
+  assert.ok(
+    afterNewFormatWebhookOrder.tracking.lastSyncedAt.getTime() >=
+      storedTrackingOrder.tracking.lastSyncedAt.getTime(),
+  );
+  console.log('PASS signed NimbusPost webhook accepts x-nimbus-signature header');
+
   const webhookRes = await originalFetch(`${base}/api/shipping/webhook/nimbuspost`, {
     method: 'POST',
     headers: {
@@ -497,6 +641,43 @@ try {
   const invalidTracking = await api('/api/shipping/track/AB');
   assert.equal(invalidTracking.status, 422, JSON.stringify(invalidTracking.body));
   console.log('PASS tracking handles unknown and invalid AWBs');
+
+  const dryRunOrder = await createOrder({
+    paymentMethod: 'COD',
+    paymentStatus: 'Pending',
+  });
+  const shipmentsBeforeDryRun = countNimbusCalls('POST', '/shipments');
+  const dryRun = await api(`/api/admin/orders/${dryRunOrder.id}/shipment`, {
+    method: 'POST',
+    token: adminToken,
+    body: { dryRun: true },
+  });
+  assert.equal(dryRun.status, 200, JSON.stringify(dryRun.body));
+  assert.equal(dryRun.body.data.dryRun, true);
+  assert.equal(dryRun.body.data.shipment, null);
+  assert.equal(dryRun.body.data.selection.courierId, 'c-cheap');
+  assert.equal(dryRun.body.data.providerPayload.courier_id, 'c-cheap');
+  assert.equal(dryRun.body.data.providerPayload.order_number, dryRunOrder.orderNumber);
+  assert.equal(countNimbusCalls('POST', '/shipments'), shipmentsBeforeDryRun);
+  const storedDryRunOrder = await Order.findById(dryRunOrder._id);
+  assert.equal(storedDryRunOrder.tracking?.awb, undefined);
+  assert.equal(storedDryRunOrder.courier_name, undefined);
+
+  const blockedExplicitOrder = await createOrder({
+    paymentMethod: 'COD',
+    paymentStatus: 'Pending',
+  });
+  const blockedExplicit = await api(`/api/admin/orders/${blockedExplicitOrder.id}/shipment`, {
+    method: 'POST',
+    token: adminToken,
+    body: { courierId: 'c-ekart' },
+  });
+  assert.equal(blockedExplicit.status, 422, JSON.stringify(blockedExplicit.body));
+  assert.equal(blockedExplicit.body.code, 'COURIER_BLOCKED');
+  assert.equal(countNimbusCalls('POST', '/shipments'), shipmentsBeforeDryRun);
+  const storedBlockedExplicit = await Order.findById(blockedExplicitOrder._id);
+  assert.equal(storedBlockedExplicit.tracking?.awb, undefined);
+  console.log('PASS shipment dry run selects a non-blocked courier without booking and explicit Ekart is blocked');
 
   const codOrder = await createOrder({
     paymentMethod: 'COD',
@@ -552,7 +733,11 @@ try {
   assert.equal(storedCod.tracking.awb, codAwb);
   assert.equal(storedCod.tracking.courier, 'Delhivery');
   assert.equal(storedCod.tracking.labelUrl, `https://labels.test/${codAwb}.pdf`);
-  console.log('PASS COD shipment creation saves AWB, courier and label URL');
+  assert.equal(storedCod.courier_name, 'Delhivery');
+  assert.equal(storedCod.awb, codAwb);
+  assert.equal(codShipment.body.data.order.courier_name, 'Delhivery');
+  assert.equal(codShipment.body.data.order.awb, codAwb);
+  console.log('PASS COD shipment creation saves AWB, courier, courier_name and label URL');
 
   const shipmentCountBeforeDuplicate = nimbusCalls.filter(
     (call) => call.method === 'POST' && call.url.endsWith('/shipments'),
@@ -672,16 +857,20 @@ try {
   assert.equal(prepaidCall.body.order_number, prepaidOrder.orderNumber);
   assert.equal(prepaidCall.body.payment_mode, 'prepaid');
   assert.equal(prepaidCall.body.order_collectable_amount, 0);
-  assert.equal(prepaidCall.body.courier_id, undefined);
+  assert.equal(prepaidCall.body.courier_id, 'c-cheap');
   assert.deepEqual(prepaidCall.body.package, { weight: 0.5, length: 30, width: 25, height: 5 });
   assert.equal(prepaidShipment.body.data.shipment.labelUrl, 'https://labels.test/np-order-2.pdf');
+  assert.equal(prepaidShipment.body.data.shipment.courier, 'Cheap Express');
   const storedPrepaid = await Order.findById(prepaidOrder._id);
   assert.equal(storedPrepaid.tracking.labelUrl, 'https://labels.test/np-order-2.pdf');
+  assert.equal(storedPrepaid.tracking.courier, 'Cheap Express');
+  assert.equal(storedPrepaid.courier_name, 'Cheap Express');
+  assert.equal(storedPrepaid.awb, prepaidShipment.body.data.shipment.awb);
   const labelCall = nimbusCalls.find(
     (call) => call.method === 'POST' && call.url.endsWith('/shipments/labels'),
   );
   assert.deepEqual(labelCall.body, { ids: ['np-order-2'] });
-  console.log('PASS prepaid shipment creation uses prepaid mode, zero collectable amount, and label fallback');
+  console.log('PASS prepaid shipment auto-selects the cheapest non-blocked courier and fetches fallback label');
 
   const stateAliasOrder = await createOrder({
     paymentMethod: 'COD',
@@ -799,6 +988,27 @@ try {
   assert.equal(storedConcurrent.tracking.bookingStatus, 'booked');
   assert.ok(!storedConcurrent.tracking.bookingLockedAt);
   console.log('PASS concurrent double-tap shipment creation is rejected with one provider booking');
+
+  const overrideOrder = await createOrder({
+    paymentMethod: 'COD',
+    paymentStatus: 'Pending',
+  });
+  const overrideRes = await api(`/api/admin/orders/${overrideOrder.id}/shipment`, {
+    method: 'POST',
+    token: adminToken,
+    body: { courierId: 'c-ekart', allowBlockedCourier: true },
+  });
+  assert.equal(overrideRes.status, 201, JSON.stringify(overrideRes.body));
+  assert.equal(overrideRes.body.data.shipment.courierId, 'c-ekart');
+  assert.equal(overrideRes.body.data.shipment.courier, 'Ekart 1 K.G');
+  const overrideCall = nimbusCalls
+    .filter((call) => call.method === 'POST' && call.url.endsWith('/shipments'))
+    .at(-1);
+  assert.equal(overrideCall.body.courier_id, 'c-ekart');
+  const storedOverride = await Order.findById(overrideOrder._id);
+  assert.equal(storedOverride.courier_name, 'Ekart 1 K.G');
+  assert.equal(storedOverride.awb, overrideRes.body.data.shipment.awb);
+  console.log('PASS admin can explicitly override the courier blocklist');
 
   const adminShippingStatus = await api('/api/admin/shipping/status', { token: adminToken });
   assert.equal(adminShippingStatus.status, 200, JSON.stringify(adminShippingStatus.body));

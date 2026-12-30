@@ -1,9 +1,18 @@
+import config from '../config/env.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { clearAuthCookie, setAuthCookie } from '../utils/cookie.js';
 import * as authService from '../services/auth.service.js';
 import { sendOtp as sendOtpService } from '../services/otp.service.js';
 import { serializeUser } from '../services/user.service.js';
+
+export const getAuthConfig = asyncHandler(async (_req, res) => {
+  return new ApiResponse(
+    200,
+    { otpEnabled: config.otp.enabled, otpProvider: config.otp.provider },
+    'Auth config fetched successfully.',
+  ).send(res);
+});
 
 export const register = asyncHandler(async (req, res) => {
   const { user, token } = await authService.registerWithEmail(req.body);
@@ -50,6 +59,7 @@ export const getMe = asyncHandler(async (req, res) => {
 });
 
 export default {
+  getAuthConfig,
   register,
   login,
   googleLogin,

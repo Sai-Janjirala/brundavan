@@ -17,6 +17,8 @@ export const getServiceability = asyncHandler(async (req, res) => {
     heightCm: req.query.heightCm,
     paymentMethod: req.query.paymentMethod,
     orderAmount: req.query.orderAmount,
+    excludeCouriers: req.query.excludeCouriers,
+    courierId: req.query.courierId,
   });
   const message = data.serviceable
     ? 'Courier serviceability and rates fetched successfully.'
@@ -31,6 +33,13 @@ export const trackShipment = asyncHandler(async (req, res) => {
 
 export const adminCreateOrderShipment = asyncHandler(async (req, res) => {
   const result = await shippingService.createOrderShipment(req.params.id, req.body || {});
+  if (result.dryRun) {
+    return new ApiResponse(
+      200,
+      result,
+      'Shipment dry run completed. No NimbusPost shipment was created.',
+    ).send(res);
+  }
   const message = result.shipment?.labelPending
     ? 'Shipment booked successfully, but the label could not be fetched yet. Retry the label download without re-booking.'
     : 'Shipment created successfully.';
@@ -48,13 +57,19 @@ export const adminRetryOrderLabel = asyncHandler(async (req, res) => {
   ).send(res);
 });
 
+function readSignatureHeader(value) {
+  const header = Array.isArray(value) ? value[0] : value;
+  return typeof header === 'string' ? header.trim() : '';
+}
+
 export const handleNimbusPostWebhook = asyncHandler(async (req, res) => {
   if (!isNimbusPostWebhookConfigured()) {
     throw ApiError.serviceUnavailable('NimbusPost webhook is not configured.');
   }
 
-  const signatureHeader = req.headers['x-nimbuspost-signature'];
-  const signature = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
+  const signature =
+    readSignatureHeader(req.headers['x-nimbus-signature']) ||
+    readSignatureHeader(req.headers['x-nimbuspost-signature']);
   const rawBody = req.rawBody;
   if (
     !rawBody ||

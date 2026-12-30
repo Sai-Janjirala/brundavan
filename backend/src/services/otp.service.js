@@ -34,7 +34,16 @@ function safeEqualHex(leftHex, rightHex) {
   return crypto.timingSafeEqual(left, right);
 }
 
+function assertOtpEnabled() {
+  if (!config.otp.enabled) {
+    throw ApiError.serviceUnavailable(
+      'Phone OTP sign-in is not enabled. Please sign in with email or Google instead.',
+    );
+  }
+}
+
 export async function sendOtp({ phone, requestIp = '' }) {
+  assertOtpEnabled();
   const now = new Date();
   const cooldownMs = config.otp.resendCooldownSeconds * 1000;
   const windowMinutes = config.otp.sendWindowMinutes;
@@ -112,6 +121,7 @@ export async function sendOtp({ phone, requestIp = '' }) {
 }
 
 export async function verifyOtp({ phone, otp, purpose = OTP_PURPOSE }) {
+  assertOtpEnabled();
   const now = new Date();
   const token = await OtpToken.findOne({
     phone,
