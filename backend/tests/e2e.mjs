@@ -76,7 +76,7 @@ try {
   process.env.MAX_QTY_PER_ITEM = '10';
   process.env.ADMIN_EMAIL = 'seedadmin@test.local';
   process.env.ADMIN_EMAILS =
-    ' Promoted.Admin@Test.Local , otp.admin@test.local , login.admin@test.local , session.admin@test.local ';
+    ' SaiJanjirala07@GMAIL.COM , "SriLaxmiAgencies111@Gmail.Com" , otp.admin@test.local , session.admin@test.local , admin@test.local ';
   process.env.ADMIN_PHONE = '9000000001';
   process.env.ADMIN_PASSWORD = 'SeedAdmin@123';
   process.env.ADMIN_NAME = 'Seed Admin';
@@ -172,7 +172,7 @@ try {
     assert.equal(res.status, 403);
   });
 
-  await check('admin can list users and grant or revoke admin role', async () => {
+  await check('admin can list users but cannot bypass the allowlist', async () => {
     const forbiddenList = await api('/api/admin/users', { token: otherToken });
     assert.equal(forbiddenList.status, 403);
 
@@ -194,26 +194,19 @@ try {
       token: adminToken,
       body: { role: 'admin' },
     });
-    assert.equal(promote.status, 200, JSON.stringify(promote.body));
-    assert.equal(promote.body.data.user.role, 'admin');
-
-    const promotedStats = await api('/api/admin/stats', { token: otherToken });
-    assert.equal(promotedStats.status, 200, JSON.stringify(promotedStats.body));
-
-    const demote = await api(`/api/admin/users/${vikramId}/role`, {
-      method: 'PATCH',
-      token: adminToken,
-      body: { role: 'customer' },
-    });
-    assert.equal(demote.status, 200, JSON.stringify(demote.body));
-    assert.equal(demote.body.data.user.role, 'customer');
-
-    const demotedStats = await api('/api/admin/stats', { token: otherToken });
-    assert.equal(demotedStats.status, 403);
+    assert.equal(promote.status, 403);
+    assert.equal((await api('/api/admin/stats')).status, 401);
+    // A previously granted database role and token cannot override the current list.
+    await User.updateOne({ _id: vikramId }, { role: 'admin' });
+    const me = await api('/api/auth/me', { token: otherToken });
+    assert.equal(me.body.data.user.role, 'customer');
+    assert.equal(me.body.data.user.isAdmin, false);
+    assert.equal((await api('/api/admin/stats', { token: otherToken })).status, 403);
+    await User.updateOne({ _id: vikramId }, { role: 'customer' });
   });
 
   await check('ADMIN_EMAILS creates new matching accounts as admin and grants admin access', async () => {
-    const email = 'promoted.admin@test.local';
+    const email = 'saijanjirala07@gmail.com';
     const reg = await api('/api/auth/register', {
       method: 'POST',
       body: {
@@ -272,8 +265,8 @@ try {
     assert.equal(stats.status, 200);
   });
 
-  await check('ADMIN_EMAILS promotes an existing customer to admin on verified password login', async () => {
-    const email = 'login.admin@test.local';
+  await check('Second ADMIN_EMAILS entry promotes an existing customer to admin on verified password login', async () => {
+    const email = 'srilaxmiagencies111@gmail.com';
     await User.create({
       name: 'Login Admin',
       email,
@@ -283,7 +276,7 @@ try {
 
     const login = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: 'Login.Admin@TEST.local', password: 'LoginAdmin@123' },
+      body: { email: 'SriLaxmiAgencies111@GMAIL.com', password: 'LoginAdmin@123' },
     });
     assert.equal(login.status, 200, JSON.stringify(login.body));
     assert.equal(login.body.data.user.role, 'admin');
@@ -293,8 +286,14 @@ try {
     );
     assert.equal(jwtPayload.role, 'admin');
 
+    assert.equal(jwtPayload.isAdmin, true);
+    assert.equal(login.body.data.user.isAdmin, true);
     const persisted = await User.findOne({ email });
     assert.equal(persisted.role, 'admin');
+    assert.equal(persisted.isAdmin, true);
+    const me = await api('/api/auth/me', { token: login.body.data.token });
+    assert.equal(me.body.data.user.isAdmin, true);
+    assert.equal(me.body.data.user.role, 'admin');
 
     const stats = await api('/api/admin/stats', { token: login.body.data.token });
     assert.equal(stats.status, 200);

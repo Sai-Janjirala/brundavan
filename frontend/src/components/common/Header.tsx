@@ -2,7 +2,7 @@ import { Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { hasAdminAccess, useAuth } from '../../context/AuthContext';
 import { useAuthModal } from '../../context/AuthModalContext';
 import { useCart } from '../../context/CartContext';
 import { initialsOf } from '../../lib/format';
@@ -193,7 +193,7 @@ export function Header() {
                         <UserRound className="h-4 w-4" aria-hidden="true" />
                         My Account
                       </Link>
-                      {user.role === 'admin' ? (
+                      {hasAdminAccess(user) ? (
                         <div className="mt-1 px-1 pb-1">
                           <AdminViewSwitcher onNavigate={() => setAccountOpen(false)} />
                         </div>
@@ -320,7 +320,7 @@ export function Header() {
                     <p className="text-sm text-plum-600">
                       Signed in as <span className="font-bold text-plum-950">{user.name}</span>
                     </p>
-                    {user.role === 'admin' ? (
+                    {hasAdminAccess(user) ? (
                       <AdminViewSwitcher onNavigate={() => setMobileOpen(false)} />
                     ) : null}
                     <Link

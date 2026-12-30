@@ -44,6 +44,7 @@ export interface User {
   email?: string;
   phone?: string;
   role: UserRole;
+  isAdmin?: boolean;
   addresses: Address[];
   avatarUrl?: string;
   authProviders?: string[];

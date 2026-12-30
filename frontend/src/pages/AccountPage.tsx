@@ -16,7 +16,7 @@ import { AddressModal } from '../components/checkout/AddressModal';
 import { AdminViewSwitcher } from '../components/common/AdminViewSwitcher';
 import { AuthGate } from '../components/common/AuthGate';
 import { EmptyState, Spinner } from '../components/common/ui';
-import { useAuth } from '../context/AuthContext';
+import { hasAdminAccess, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { addressToForm, formatAddressLine, formToAddressInput } from '../lib/address';
@@ -149,7 +149,7 @@ function AccountContent() {
               ) : null}
             </dl>
 
-            {user.role === 'admin' ? (
+            {hasAdminAccess(user) ? (
               <div className="mt-5 text-left">
                 <AdminViewSwitcher />
               </div>

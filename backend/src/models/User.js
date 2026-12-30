@@ -1,3 +1,4 @@
+import { effectiveRole } from '../utils/admin.js';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 
@@ -248,6 +249,10 @@ userSchema.methods.comparePassword = function comparePassword(candidate) {
   if (!this.password || !candidate) return Promise.resolve(false);
   return bcrypt.compare(String(candidate), this.password);
 };
+
+userSchema.virtual('isAdmin').get(function isAdmin() {
+  return effectiveRole(this) === 'admin';
+});
 
 userSchema.methods.hasRole = function hasRole(role) {
   return this.role === role;

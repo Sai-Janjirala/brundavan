@@ -1,3 +1,4 @@
+import { effectiveRole, isAdminEmail } from '../utils/admin.js';
 import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
@@ -27,9 +28,12 @@ export function serializeAddress(address) {
 
 export function serializeUser(user) {
   const raw = typeof user.toJSON === 'function' ? user.toJSON() : { ...(user || {}) };
+  const role = effectiveRole(raw);
   return {
     ...raw,
     id: raw.id || (raw._id ? String(raw._id) : undefined),
+    role,
+    isAdmin: role === 'admin',
     addresses: Array.isArray(raw.addresses) ? raw.addresses.map(serializeAddress) : [],
   };
 }
@@ -41,7 +45,8 @@ export function serializeAdminUser(user) {
     name: raw.name || '',
     email: raw.email || '',
     phone: raw.phone || '',
-    role: raw.role || 'customer',
+    role: effectiveRole(raw),
+    isAdmin: effectiveRole(raw) === 'admin',
     isActive: raw.isActive !== false,
     authProviders: Array.isArray(raw.authProviders) ? raw.authProviders : [],
     emailVerifiedAt: raw.emailVerifiedAt || null,
@@ -170,6 +175,12 @@ export async function updateUserRole(userId, role, actorId) {
     throw ApiError.badRequest('You cannot remove your own admin access.');
   }
 
+  if (role === 'admin' && !isAdminEmail(user.email)) {
+    throw ApiError.forbidden('Add this email to ADMIN_EMAILS before granting admin access.');
+  }
+  if (role === 'customer' && isAdminEmail(user.email)) {
+    throw ApiError.badRequest('Remove this email from the admin allowlist first.');
+  }
   if (user.role === 'admin' && role !== 'admin') {
     const otherAdmins = await User.countDocuments({
       role: 'admin',

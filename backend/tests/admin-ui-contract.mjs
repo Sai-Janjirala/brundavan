@@ -13,6 +13,7 @@ try {
     replSet: { count: 1, storageEngine: 'wiredTiger' },
   });
   const uri = replSet.getUri();
+  process.env.ADMIN_EMAILS = 'admin@ui.test';
   process.env.MONGODB_URI = uri;
   delete process.env.MONGODB_DB_NAME;
   process.env.NODE_ENV = 'test';

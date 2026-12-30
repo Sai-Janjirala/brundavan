@@ -1,3 +1,4 @@
+import { effectiveRole } from './admin.js';
 import jwt from 'jsonwebtoken';
 
 import config from '../config/env.js';
@@ -12,10 +13,12 @@ export function signAuthToken(user) {
     throw new Error('Cannot sign an auth token for a user without an id.');
   }
 
+  const role = effectiveRole(user);
   return jwt.sign(
     {
       sub: subject,
-      role: user.role || 'customer',
+      role,
+      isAdmin: role === 'admin',
     },
     config.jwt.secret,
     {
