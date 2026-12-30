@@ -87,21 +87,23 @@ Defaults in `.env.example` already give a working local setup:
 - `IMAGE_STORAGE=mock` — uploads return branded placeholder URLs without Cloudinary
 - Razorpay is disabled when keys are blank; COD still works
 
-Seed the admin account and default categories (Silk, Cotton, Pochampally, Gadwal, Designer), then start the API:
+Seed the admin account and default categories (Silk, Cotton, Pochampally, Gadwal, Designer) into a **local/temporary** database, then start the API:
 
 ```bash
-npm run seed
+npm run seed -- --confirm-seed
 npm run dev
 ```
+
+Seeding is refused by default. It requires the explicit `--confirm-seed` flag, a non-production runtime (`NODE_ENV` not `production`, not Render), and a local MongoDB URI. For an explicit non-production staging database only, additionally set `SEED_ALLOW_REMOTE_DB=true`. Never run seed against production Atlas; manage admin roles with `ADMIN_EMAILS` or `PATCH /api/admin/users/:id/role`.
 
 To also create demo products on the first seed:
 
 ```bash
 # macOS/Linux
-SEED_DEMO_DATA=true npm run seed
+SEED_DEMO_DATA=true npm run seed -- --confirm-seed
 
 # Windows PowerShell
-$env:SEED_DEMO_DATA="true"; npm run seed
+$env:SEED_DEMO_DATA="true"; npm run seed -- --confirm-seed
 ```
 
 If MongoDB Atlas is unreachable from your local network (for example, your IP is not whitelisted), you can start an explicit temporary local MongoDB replica set instead. This is local-only and never used by `npm start` or production deployments:
@@ -110,13 +112,16 @@ If MongoDB Atlas is unreachable from your local network (for example, your IP is
 npm run dev:local
 ```
 
-It starts the temporary replica set, runs the seed (using `SEED_DEMO_DATA` from `backend/.env`), then starts the API on port `5000`. Use `ADMIN_EMAILS` in `backend/.env` to list emails that should receive the `admin` role on registration or login; keep that file uncommitted.
+It starts the temporary replica set, passes `--confirm-seed` only for that disposable local database, runs the seed (using `SEED_DEMO_DATA` from `backend/.env`), then starts the API on port `5000`. Use `ADMIN_EMAILS` in `backend/.env` to list emails that should receive the `admin` role on registration or login; keep that file uncommitted.
 
 Seeding notes:
 
-- Re-running `npm run seed` updates the existing admin from `ADMIN_NAME`/`ADMIN_EMAIL`/`ADMIN_PASSWORD` (it resets the admin password to the current `ADMIN_PASSWORD` value).
+- Seed is create-only and never overwrites an existing admin account/password or existing catalog documents.
 - Default categories are created only when the categories collection is empty.
-- Demo products are created only when `SEED_DEMO_DATA=true` and no products exist.
+- Demo products are created only when `SEED_DEMO_DATA=true` and their demo SKUs do not already exist.
+- Startup (`npm start` / Render) never seeds, cleans up, or deletes collections.
+- Admin product/category delete endpoints soft-hide (`isActive: false`) and retain Atlas documents, order references, and Cloudinary media.
+- Back up products read-only before any migration/deploy review: `npm run db:export-products` writes a timestamped JSON file to the gitignored `backups/` folder (or `--out <dir>` / `EXPORT_DIR`). No secrets or customer data are included.
 - The API is at `http://localhost:5000/api`; health check: `http://localhost:5000/api/health`.
 
 ### 2. Frontend
@@ -241,9 +246,9 @@ The repository includes a Render Blueprint at [`render.yaml`](render.yaml) that 
    - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
    - `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` (template must contain `{{OTP}}`), optionally change `MSG91_SENDER_ID`
    - `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD` (strong password)
-4. `render.yaml` already sets `NODE_ENV=production`, `PORT=10000`, `TRUST_PROXY=true`, `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`, `IMAGE_STORAGE=cloudinary`, `OTP_PROVIDER=msg91`, `DEV_MOCK_OTP=false`, and `CLOUDINARY_FOLDER=brundavan`. If you prefer Twilio, change `OTP_PROVIDER` to `twilio` and add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` or `TWILIO_MESSAGING_SERVICE_SID`.
+4. `render.yaml` already sets `NODE_ENV=production`, `PORT=10000`, `TRUST_PROXY=true`, `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`, `IMAGE_STORAGE=cloudinary`, `OTP_PROVIDER=none`, `DEV_MOCK_OTP=false`, and `CLOUDINARY_FOLDER=brundavan`. To enable phone OTP later, change `OTP_PROVIDER` to `msg91` (or `twilio`) and add the provider keys in Render.
 5. Render generates `JWT_SECRET` automatically; copy it only into secure storage if you need to share sessions across services.
-6. Seed the production database once. Either open the Render Shell and run `npm run seed` (with `ADMIN_PASSWORD` and `MONGODB_URI` set in the service environment), or run `npm run seed` locally with `MONGODB_URI` pointed at Atlas. Leave `SEED_DEMO_DATA` unset/`false` for real inventory.
+6. Never run seed against production. `npm start` and Render startup are zero-seed/zero-cleanup; provision admins with `ADMIN_EMAILS` or the admin user role endpoint, and export a read-only product backup (`npm run db:export-products`) before any migration. See [`HANDOVER_DEPLOY_CHECKLIST.md`](HANDOVER_DEPLOY_CHECKLIST.md).
 7. Deploy and confirm `https://<service>.onrender.com/api/health` returns `200` with `db: "connected"`.
 8. In the Razorpay Dashboard, add a webhook pointing to `https://<service>.onrender.com/api/payments/webhook`, subscribe to `payment.captured` and `order.paid`, and set the same signing secret as `RAZORPAY_WEBHOOK_SECRET` in Render. Ensure automatic payment capture is enabled in Razorpay (the endpoint handles captured payments, not `payment.authorized`).
 
@@ -269,9 +274,9 @@ Render's free plan spins down after inactivity, which adds a cold-start delay on
 ### Go-Live Checklist
 
 - [ ] Atlas production cluster with backups/alerts and least-privilege database user; Render network access configured.
-- [ ] Strong unique `ADMIN_PASSWORD`, stored in Render secrets; seeded production admin verified; default development password never used in production.
+- [ ] Production admin verified via `ADMIN_EMAILS` or the admin role endpoint (never seed production); default development password never used in production.
 - [ ] `JWT_SECRET` at least 32 random characters; production config starts cleanly with `NODE_ENV=production`.
-- [ ] Real OTP provider configured with an approved SMS template, `DEV_MOCK_OTP=false`, OTP send verified on a real Indian mobile number.
+- [ ] Phone OTP state matches the intended setting: either `OTP_PROVIDER=none` with the OTP button hidden, or a real provider configured with an approved SMS template, `DEV_MOCK_OTP=false`, and OTP send verified on a real Indian mobile number.
 - [ ] Razorpay live keys and webhook secret installed; webhook URL configured for `payment.captured` + `order.paid` and a test delivery succeeds; small live test order completed and verified; refund process agreed for paid cancellations.
 - [ ] Cloudinary credentials set; product/category uploads and deletions work; assets land under `brundavan/products` and `brundavan/categories`.
 - [ ] NimbusPost API key/secret and registered warehouse name set; serviceability/rates return couriers, a test order shipment returns AWB/courier/label URL and saves them on the order, and AWB tracking works.
@@ -324,4 +329,4 @@ The backend suites use `mongodb-memory-server`, so no external MongoDB is needed
 | Webhook returns `400 Invalid Razorpay webhook signature` | Use the exact webhook secret from the Razorpay Dashboard as `RAZORPAY_WEBHOOK_SECRET` and send the raw JSON body unchanged; restart/redeploy the backend after changing the secret. |
 | Backend fails to start with `RAZORPAY_WEBHOOK_SECRET is required in production` | Add the Razorpay webhook signing secret to the production environment. Locally the endpoint returns `503` until a secret is set. |
 | Uploaded image is a placeholder | `IMAGE_STORAGE` is `mock` or Cloudinary credentials are missing; set both env and credentials, then restart. |
-| Admin login rejected | Confirm the admin was seeded with `ADMIN_PASSWORD` and that `ADMIN_EMAIL` is the email you are using. Re-running `npm run seed` resets the admin password to the configured value. |
+| Admin login rejected | Confirm the account exists and has `role: admin` (via `ADMIN_EMAILS` or the admin role endpoint). Seed is refused in production and is create-only locally, so re-running it never resets an existing password. |

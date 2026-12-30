@@ -207,7 +207,6 @@ const orderSchema = new mongoose.Schema(
     },
     shippingAddress: {
       type: shippingAddressSchema,
-      required: [true, 'Shipping address is required'],
     },
     subtotal: {
       type: Number,
@@ -315,10 +314,7 @@ const orderSchema = new mongoose.Schema(
       bookingStatus: {
         type: String,
         trim: true,
-        enum: {
-          values: ['booking', 'booked'],
-          message: '{VALUE} is not a valid shipment booking status',
-        },
+        maxlength: 40,
       },
       bookingLockedAt: { type: Date, default: null },
       labelPending: { type: Boolean, default: false },

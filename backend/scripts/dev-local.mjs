@@ -66,7 +66,9 @@ async function main() {
   process.env.MONGODB_DB_NAME = 'brundavan_local';
   console.log(`[local] Temporary MongoDB ready: ${uri}`);
 
-  await runNode(['src/seed/seed.js'], process.env);
+  // Temporary local MongoDB only: pass the explicit confirmation flag that
+  // normal "npm run seed" requires, and keep NODE_ENV non-production.
+  await runNode(['src/seed/seed.js', '--confirm-seed'], process.env);
 
   console.log('[local] Starting API with local environment...');
   apiProcess = spawn(process.execPath, ['src/server.js'], {
