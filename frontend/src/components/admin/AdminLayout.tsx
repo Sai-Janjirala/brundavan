@@ -1,14 +1,13 @@
 import {
-  History,
   LayoutDashboard,
   LogOut,
   Package,
+  Settings,
   ShoppingBag,
   Store,
-  Tags,
 } from 'lucide-react';
 import { Suspense, useEffect } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { initialsOf } from '../../lib/format';
@@ -16,27 +15,22 @@ import { Logo } from '../common/Logo';
 import { PageLoader } from '../common/ui';
 
 const NAV_ITEMS = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admin/products', label: 'Products', icon: Package, end: false },
-  { to: '/admin/categories', label: 'Categories', icon: Tags, end: false },
-  { to: '/admin/orders', label: 'Orders', icon: ShoppingBag, end: false },
-  { to: '/admin/inventory', label: 'Inventory logs', icon: History, end: false },
+  { to: '/admin', label: 'Overview', icon: LayoutDashboard },
+  { to: '/admin/orders', label: 'Orders', icon: ShoppingBag },
+  { to: '/admin/products', label: 'Products', icon: Package },
+  { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
-function navClass({ isActive }: { isActive: boolean }) {
-  return `flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-    isActive
-      ? 'bg-gold-400 text-plum-950 shadow-sm'
-      : 'text-cream-100/85 hover:bg-white/10 hover:text-white'
-  }`;
-}
-
-function mobileNavClass({ isActive }: { isActive: boolean }) {
-  return `shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
-    isActive
-      ? 'bg-plum-800 text-white'
-      : 'border border-plum-900/10 bg-white text-plum-700 hover:bg-plum-50'
-  }`;
+function isNavActive(pathname: string, to: string): boolean {
+  if (to === '/admin') return pathname === '/admin' || pathname === '/admin/';
+  if (to === '/admin/settings') {
+    return (
+      pathname.startsWith('/admin/settings') ||
+      pathname.startsWith('/admin/categories') ||
+      pathname.startsWith('/admin/inventory')
+    );
+  }
+  return pathname === to || pathname.startsWith(`${to}/`);
 }
 
 export function AdminLayout() {
@@ -63,18 +57,28 @@ export function AdminLayout() {
             <Logo light />
           </span>
           <p className="mt-2 text-[10px] font-bold tracking-[0.24em] text-gold-300 uppercase">
-            Admin Studio
+            Shop Admin
           </p>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Admin navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
+            const active = isNavActive(pathname, item.to);
             return (
-              <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm font-semibold transition ${
+                  active
+                    ? 'bg-gold-400 text-plum-950 shadow-sm'
+                    : 'text-cream-100/85 hover:bg-white/10 hover:text-white'
+                }`}
+              >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {item.label}
-              </NavLink>
+              </Link>
             );
           })}
         </nav>
@@ -111,9 +115,14 @@ export function AdminLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <header className="sticky top-0 z-30 border-b border-plum-900/10 bg-cream-50/95 backdrop-blur lg:hidden">
-          <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
-            <div className="scale-90 origin-left">
-              <Logo />
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="origin-left scale-90">
+                <Logo />
+              </div>
+              <span className="rounded-full bg-plum-800 px-2.5 py-1 text-[10px] font-bold tracking-[0.16em] text-gold-200 uppercase">
+                Admin
+              </span>
             </div>
             <div className="flex items-center gap-1">
               <Link
@@ -133,19 +142,9 @@ export function AdminLayout() {
               </button>
             </div>
           </div>
-          <nav
-            className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3"
-            aria-label="Admin navigation"
-          >
-            {NAV_ITEMS.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className={mobileNavClass}>
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="flex-1 px-3 pt-4 pb-24 sm:px-5 sm:pt-6 lg:px-8 lg:pt-8 lg:pb-8">
           <Suspense
             fallback={
               <div className="mx-auto max-w-7xl">
@@ -157,6 +156,39 @@ export function AdminLayout() {
           </Suspense>
         </main>
       </div>
+
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-plum-900/10 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-18px_rgba(42,13,53,0.35)] backdrop-blur lg:hidden"
+        aria-label="Admin tabs"
+      >
+        <div className="mx-auto grid max-w-xl grid-cols-4">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = isNavActive(pathname, item.to);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-col items-center gap-1 px-2 py-2.5 text-[11px] font-semibold transition ${
+                  active
+                    ? 'text-plum-900'
+                    : 'text-plum-500 hover:text-plum-800'
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
+                    active ? 'bg-gold-300/70 text-plum-950' : 'bg-transparent'
+                  }`}
+                >
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

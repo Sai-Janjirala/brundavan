@@ -1,5 +1,6 @@
 import ApiError from '../utils/ApiError.js';
 import config from '../config/env.js';
+import { redactSecrets, safeErrorText } from '../utils/redact.js';
 
 export function notFoundHandler(req, _res, next) {
   next(ApiError.notFound(`Route not found: ${req.method} ${req.originalUrl}`));
@@ -81,9 +82,9 @@ export function errorHandler(error, req, res, next) {
 
   if (!(error instanceof ApiError) || normalized.statusCode >= 500) {
     console.error(
-      `[error] ${req.method} ${req.originalUrl} -> ${normalized.statusCode} ${normalized.message}`,
+      `[error] ${req.method} ${req.originalUrl} -> ${normalized.statusCode} ${redactSecrets(normalized.message)}`,
     );
-    console.error(error);
+    console.error(safeErrorText(error));
   }
 
   const payload = {

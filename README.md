@@ -16,7 +16,7 @@ Production-ready e-commerce platform for **Brundavan Fashions**, a handpicked sa
 | Backend | Node.js 20.19+, Express 4, Mongoose 9, JWT, bcryptjs, express-validator, Helmet, express-rate-limit |
 | Database | MongoDB Atlas (replica set; required for transactions) |
 | Integrations | Razorpay, Google Identity Services, MSG91 or Twilio OTP, Cloudinary |
-| Deployment | Vercel (`frontend/`) + Render (`backend/`, configured by `render.yaml`) |
+| Deployment | Cloudflare Pages (`frontend/`) + Render (`backend/`, configured by `render.yaml`) |
 
 ## Repository Structure
 
@@ -44,13 +44,14 @@ brundavan/
 │   │   ├── services/        # typed API clients
 │   │   └── lib/             # config, api client, formatting, validation, Razorpay
 │   ├── .env.example
-│   ├── vercel.json          # SPA rewrites for BrowserRouter
+│   ├── public/_redirects   # Cloudflare Pages SPA fallback
 │   └── package.json
 ├── render.yaml              # Render Blueprint for the backend service
+├── HANDOVER_DEPLOY_CHECKLIST.md
 └── README.md
 ```
 
-All application code, dependencies, and environment templates live under `backend/` and `frontend/`. The repository root contains only this `README.md`, `.gitignore`, and `render.yaml`.
+All application code, dependencies, and environment templates live under `backend/` and `frontend/`. `frontend/public/_redirects` provides the Cloudflare Pages SPA fallback.
 
 ## Prerequisites
 
@@ -150,10 +151,10 @@ Full annotations live in [`backend/.env.example`](backend/.env.example). Key var
 | `NODE_ENV` | `development` or `production`. Production enables strict config validation. |
 | `PORT` | API port (default `5000`; Render uses `10000`). |
 | `TRUST_PROXY` | Set `true` behind Render/any reverse proxy so rate limits and IPs are correct. |
-| `CORS_ORIGINS` | Comma-separated allowed browser origins, no trailing slash. Required in production. |
+| `CORS_ORIGINS` | Comma-separated allowed browser origins, no trailing slash (for example `https://brundavan.pages.dev,https://brundavanfashions.in,https://www.brundavanfashions.in`). Required in production; `CORS_ORIGIN` is accepted as a single-origin alias. Origins are validated as scheme + host[:port] with no path. |
 | `MONGODB_URI`, `MONGODB_DB_NAME` | Atlas connection string and optional database name override. |
 | `JWT_SECRET` | At least 32 characters. Generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. |
-| `JWT_EXPIRES_IN`, `COOKIE_NAME`, `COOKIE_SAME_SITE`, `COOKIE_SECURE`, `COOKIE_MAX_AGE_DAYS` | Session/cookie settings. Cross-site Vercel → Render needs `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`. |
+| `JWT_EXPIRES_IN`, `COOKIE_NAME`, `COOKIE_SAME_SITE`, `COOKIE_SECURE`, `COOKIE_MAX_AGE_DAYS` | Session/cookie settings. Cross-site Cloudflare Pages → Render needs `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`. |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD`, `SEED_DEMO_DATA` | Seeding configuration. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Required in production. Test keys work locally. |
 | `RAZORPAY_WEBHOOK_SECRET` | Required in production. Verifies `X-Razorpay-Signature` on `POST /api/payments/webhook`; copy the secret from the Razorpay Dashboard webhook configuration. |
@@ -162,11 +163,11 @@ Full annotations live in [`backend/.env.example`](backend/.env.example). Key var
 | `NIMBUSPOST_PICKUP_PINCODE` | Optional origin pincode for rate lookups. Falls back to the registered warehouse pincode (`506002` for `brundavan fashions`). |
 | `NIMBUSPOST_BASE_URL`, `NIMBUSPOST_DEFAULT_*` | Optional API base URL (default `https://api-v2.nimbuspost.com/v2`) and default parcel weight/dimensions used when not specified on a request. |
 | `NIMBUSPOST_TRACKING_CACHE_MINUTES` | Optional freshness window for saved tracking status (default `5`; `0` disables cached tracking responses). |
-| `NIMBUSPOST_WEBHOOK_SECRET` | Optional HMAC-SHA256 secret for `POST /api/shipping/webhook/nimbuspost`, sent as `x-nimbuspost-signature`. Endpoint returns 503 when unset. |
+| `NIMBUSPOST_WEBHOOK_SECRET` | Required in production. HMAC-SHA256 secret for `POST /api/shipping/webhook/nimbuspost`, sent as `x-nimbus-signature` (legacy alias: `x-nimbuspost-signature`). Endpoint returns 503 when unset in development. |
 | `GOOGLE_CLIENT_ID` | Google OAuth Web Client ID; must match the frontend value. Leave blank to disable Google sign-in. |
 | `IMAGE_STORAGE` | `mock` (development placeholders) or `cloudinary`. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER` | Required when `IMAGE_STORAGE=cloudinary`. `CLOUDINARY_FOLDER` is the base folder (default `brundavan`); uploads go to `<folder>/products` and `<folder>/categories`. |
-| `OTP_PROVIDER`, `DEV_MOCK_OTP` | `mock`, `msg91`, or `twilio`. Production rejects `mock` and `DEV_MOCK_OTP=true`. |
+| `OTP_PROVIDER`, `DEV_MOCK_OTP` | `mock`, `msg91`, `twilio`, or `none`. `none` disables phone OTP sign-in (email/password and Google still work) and needs no SMS keys. Production rejects `mock` and `DEV_MOCK_OTP=true`. |
 | `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`, `MSG91_SENDER_ID` | Required when `OTP_PROVIDER=msg91` (template must contain `{{OTP}}`). |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` / `TWILIO_MESSAGING_SERVICE_SID` | Required when `OTP_PROVIDER=twilio`. |
 | `OTP_TTL_MINUTES`, `OTP_LENGTH`, `OTP_MAX_VERIFY_ATTEMPTS`, `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_MAX_SENDS_PER_WINDOW`, `OTP_SEND_WINDOW_MINUTES`, `OTP_HASH_SECRET` | OTP lifetime, hashing, and abuse controls. |
@@ -174,7 +175,7 @@ Full annotations live in [`backend/.env.example`](backend/.env.example). Key var
 | `DEFAULT_LOW_STOCK_THRESHOLD`, `MAX_QTY_PER_ITEM`, `MAX_UPLOAD_SIZE_MB` | Inventory and upload limits (defaults: 5, 10, 5 MB). |
 | `RATE_LIMIT_*`, `AUTH_RATE_LIMIT_MAX`, `OTP_*_RATE_LIMIT_MAX`, `PAYMENT_RATE_LIMIT_MAX` | Per-IP request limits. |
 
-Production startup fails fast if required values are missing or insecure: `MONGODB_URI`, `JWT_SECRET` (< 32 chars), `CORS_ORIGINS`, Razorpay keys and webhook secret, NimbusPost API key/secret and warehouse name, real OTP provider, Cloudinary keys when selected, or `DEV_MOCK_OTP=true`.
+Production startup fails fast if required values are missing or insecure: `MONGODB_URI`, `JWT_SECRET` (< 32 chars), `CORS_ORIGINS`, Razorpay keys and webhook secret, NimbusPost API key/secret, warehouse name and webhook secret, a real OTP provider (unless `OTP_PROVIDER=none`), Cloudinary keys when selected, or `DEV_MOCK_OTP=true`.
 
 ### Frontend (`frontend/.env`)
 
@@ -220,13 +221,13 @@ Base path: `/api`. Responses use `{ success, message, data }`; errors use `{ suc
 | Area | Endpoints |
 | --- | --- |
 | Health | `GET /api/health` (also `GET /health`) |
-| Auth | `POST /api/auth/register`, `POST /login`, `POST /google`, `POST /otp/send`, `POST /otp/verify`, `POST /logout`, `GET /me` |
+| Auth | `GET /api/auth/config`, `POST /api/auth/register`, `POST /login`, `POST /google`, `POST /otp/send`, `POST /otp/verify`, `POST /logout`, `GET /me` |
 | Catalog | `GET /api/categories`, `GET /api/categories/:slug`, `GET /api/products`, `GET /api/products/:slug` |
 | Account | `GET/POST /api/users/addresses`, `PUT/DELETE /api/users/addresses/:addressId` |
 | Orders | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` |
 | Payments | `GET /api/payments/config`, `POST /api/payments/verify` (protected), `POST /api/payments/webhook` (Razorpay signature-verified, no bearer auth) |
 | Shipping | `GET /api/shipping/serviceability` / `GET /api/shipping/rates` (query `pincode`, optional `weightGrams`, `lengthCm`, `widthCm`, `heightCm`, `paymentMethod=prepaid|cod`, `orderAmount`), `GET /api/shipping/track/:awb`, `POST /api/shipping/webhook/nimbuspost` (HMAC signature-verified) |
-| Admin | `GET /api/admin/stats`, `POST /api/admin/uploads`, `/api/admin/categories` CRUD, `/api/admin/products` CRUD + `PATCH /:id/stock`, `/api/admin/orders` list/detail + `PATCH /:id/status` + `POST /:id/shipment` + `POST /:id/shipment/label`, `GET /api/admin/shipping/status`, `GET /api/admin/inventory-logs` |
+| Admin | `GET /api/admin/stats`, `POST /api/admin/uploads`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/role`, `/api/admin/categories` CRUD, `/api/admin/products` CRUD + `PATCH /:id/stock`, `/api/admin/orders` list/detail + `PATCH /:id/status` + `POST /:id/shipment` + `POST /:id/shipment/label`, `GET /api/admin/shipping/status`, `GET /api/admin/inventory-logs` |
 
 Checkout flow: create order via `POST /api/orders` (body includes `items`, `shippingAddress`, `paymentMethod`, optional `customerNote`, optional `idempotencyKey`). For Razorpay, open Razorpay Checkout with the returned payment payload, then submit the result to `POST /api/payments/verify`. The Razorpay webhook (`payment.captured` / `order.paid`) settles the order server-side if the browser closes before verification; whichever path runs first wins and the other is a no-op. For COD the order is confirmed immediately.
 
@@ -239,37 +240,38 @@ The repository includes a Render Blueprint at [`render.yaml`](render.yaml) that 
 1. Create a MongoDB Atlas cluster, database user, and network access rule for Render (or Atlas's Render integration / static outbound IPs).
 2. In Render, choose **New → Blueprint**, select this repository, and apply `render.yaml`.
 3. Fill in every `sync: false` variable in the Render dashboard:
-   - `MONGODB_URI`, `CORS_ORIGINS` (for example `https://your-app.vercel.app`, no trailing slash)
+   - `MONGODB_URI`, `CORS_ORIGINS` (for example `https://brundavan.pages.dev,https://brundavanfashions.in,https://www.brundavanfashions.in`, no trailing slash)
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
-   - `NIMBUSPOST_API_KEY`, `NIMBUSPOST_API_SECRET`, `NIMBUSPOST_WAREHOUSE_NAME`, `NIMBUSPOST_PICKUP_PINCODE` (optional if the warehouse has a pincode), `NIMBUSPOST_WEBHOOK_SECRET` (optional, only if using the shipping webhook)
+   - `NIMBUSPOST_API_KEY`, `NIMBUSPOST_API_SECRET`, `NIMBUSPOST_PICKUP_PINCODE` (optional if the warehouse has a pincode), `NIMBUSPOST_WEBHOOK_SECRET` (required in production for the signed tracking webhook). `NIMBUSPOST_WAREHOUSE_NAME` is already set to `brundavan fashions` in `render.yaml`.
    - `GOOGLE_CLIENT_ID` (optional)
    - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-   - `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` (template must contain `{{OTP}}`), optionally change `MSG91_SENDER_ID`
-   - `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD` (strong password)
+   - `ADMIN_EMAIL`, `ADMIN_EMAILS` (comma-separated additional admin accounts), `ADMIN_PHONE`, `ADMIN_PASSWORD` (strong password; `ADMIN_NAME` defaults to `Brundavan Admin`)
+   - Phone OTP is disabled by default in `render.yaml` (`OTP_PROVIDER=none`), so no MSG91 keys are needed. To enable phone OTP later, change `OTP_PROVIDER` to `msg91` and add `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID` (OTP template containing `{{OTP}}`), optionally changing `MSG91_SENDER_ID`.
 4. `render.yaml` already sets `NODE_ENV=production`, `PORT=10000`, `TRUST_PROXY=true`, `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`, `IMAGE_STORAGE=cloudinary`, `OTP_PROVIDER=none`, `DEV_MOCK_OTP=false`, and `CLOUDINARY_FOLDER=brundavan`. To enable phone OTP later, change `OTP_PROVIDER` to `msg91` (or `twilio`) and add the provider keys in Render.
 5. Render generates `JWT_SECRET` automatically; copy it only into secure storage if you need to share sessions across services.
 6. Never run seed against production. `npm start` and Render startup are zero-seed/zero-cleanup; provision admins with `ADMIN_EMAILS` or the admin user role endpoint, and export a read-only product backup (`npm run db:export-products`) before any migration. See [`HANDOVER_DEPLOY_CHECKLIST.md`](HANDOVER_DEPLOY_CHECKLIST.md).
 7. Deploy and confirm `https://<service>.onrender.com/api/health` returns `200` with `db: "connected"`.
 8. In the Razorpay Dashboard, add a webhook pointing to `https://<service>.onrender.com/api/payments/webhook`, subscribe to `payment.captured` and `order.paid`, and set the same signing secret as `RAZORPAY_WEBHOOK_SECRET` in Render. Ensure automatic payment capture is enabled in Razorpay (the endpoint handles captured payments, not `payment.authorized`).
+9. In the NimbusPost Dashboard, add a tracking webhook pointing to `https://<service>.onrender.com/api/shipping/webhook/nimbuspost` with the `x-nimbus-signature` header (legacy alias: `x-nimbuspost-signature`) carrying the same signing secret as `NIMBUSPOST_WEBHOOK_SECRET` in Render.
 
 Manual Render setup without the Blueprint uses the same root directory, build (`npm ci --omit=dev`), start (`npm start`), health path (`/api/health`), and environment variables.
 
 Render's free plan spins down after inactivity, which adds a cold-start delay on the first API request; use a paid instance for a customer-facing launch.
 
-### Frontend on Vercel
+### Frontend on Cloudflare Pages
 
-1. Import this repository into Vercel and set **Root Directory** to `frontend`.
-2. Framework preset: **Vite**; build command `npm run build`; output directory `dist`; install command `npm install` (or `npm ci`).
-3. [`frontend/vercel.json`](frontend/vercel.json) rewrites all paths to `/index.html` so React Router deep links work on refresh.
-4. Add environment variables for Production (and Preview if desired):
-   - `VITE_API_BASE_URL=https://<service>.onrender.com/api`
+1. In Cloudflare Pages, connect this repository and create a project for the storefront.
+2. Set **Root directory** to `frontend`, framework preset to **Vite** (or none), build command `npm run build`, and build output directory `dist`.
+3. Add environment variables for Production (and Preview if desired):
+   - `VITE_API_BASE_URL=https://brundavan-api.onrender.com/api` (production builds fail fast if `VITE_API_BASE_URL` is missing)
    - `VITE_BRAND_NAME`, `VITE_WHATSAPP_NUMBER`, `VITE_STORE_PHONE`, `VITE_STORE_EMAIL`, `VITE_STORE_ADDRESS`
    - `VITE_GOOGLE_CLIENT_ID` (same Web Client ID as backend, optional)
    - `VITE_RAZORPAY_KEY_ID` (public Key ID; live config is still read from the API)
-5. Add the deployed Vercel domain (and any custom domain) to:
+4. `frontend/public/_redirects` provides the SPA fallback so React Router deep links work on refresh.
+5. Add the Cloudflare Pages URL (`https://brundavan.pages.dev`), any preview origin you use, and the custom domain (plus `www` variant) to:
    - Backend `CORS_ORIGINS` (comma-separated, exact origins, no trailing slash)
    - Google Cloud OAuth **Authorised JavaScript origins**
-6. Redeploy after changing `VITE_*` variables. Then verify: storefront loads products, login/registration and OTP work, COD and Razorpay test orders complete, `/admin` loads for the admin user, and refreshing `/shop` or `/orders/<id>` does not 404.
+6. Redeploy after changing `VITE_*` variables. Then verify: storefront loads products, login/registration works with phone OTP hidden when `OTP_PROVIDER=none`, COD and Razorpay test orders complete, `/admin` loads for the admin user, and refreshing `/shop` or `/orders/<id>` does not 404.
 
 ### Go-Live Checklist
 
@@ -279,7 +281,7 @@ Render's free plan spins down after inactivity, which adds a cold-start delay on
 - [ ] Phone OTP state matches the intended setting: either `OTP_PROVIDER=none` with the OTP button hidden, or a real provider configured with an approved SMS template, `DEV_MOCK_OTP=false`, and OTP send verified on a real Indian mobile number.
 - [ ] Razorpay live keys and webhook secret installed; webhook URL configured for `payment.captured` + `order.paid` and a test delivery succeeds; small live test order completed and verified; refund process agreed for paid cancellations.
 - [ ] Cloudinary credentials set; product/category uploads and deletions work; assets land under `brundavan/products` and `brundavan/categories`.
-- [ ] NimbusPost API key/secret and registered warehouse name set; serviceability/rates return couriers, a test order shipment returns AWB/courier/label URL and saves them on the order, and AWB tracking works.
+- [ ] NimbusPost API key/secret, registered warehouse name, and webhook signing secret set; serviceability/rates return couriers, a test order shipment returns AWB/courier/label URL and saves them on the order, AWB tracking works, and the signed shipping webhook updates tracking.
 - [ ] NimbusPost wallet has sufficient balance for shipment booking; keep warehouse name/pickup pincode in sync with the NimbusPost dashboard.
 - [ ] Google OAuth client configured for the production domain (if used); `VITE_GOOGLE_CLIENT_ID` and backend `GOOGLE_CLIENT_ID` match.
 - [ ] `CORS_ORIGINS` contains only production frontend origins; cookie settings (`none` + secure) verified for cross-site auth.
@@ -292,10 +294,11 @@ Render's free plan spins down after inactivity, which adds a cold-start delay on
 ```bash
 # Backend tests (self-contained: spins up an in-memory MongoDB replica set)
 cd backend
-npm test              # E2E + admin UI contract + webhook contract
+npm test              # E2E + admin UI contract + webhook contract + shipping contract
 npm run test:e2e
 npm run test:admin
 npm run test:webhook
+npm run test:shipping
 
 # Backend syntax smoke
 node --check src/server.js
@@ -328,5 +331,6 @@ The backend suites use `mongodb-memory-server`, so no external MongoDB is needed
 | Razorpay not available at checkout | Set `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET` on the backend; the frontend reads availability from `/api/payments/config`. COD still works. |
 | Webhook returns `400 Invalid Razorpay webhook signature` | Use the exact webhook secret from the Razorpay Dashboard as `RAZORPAY_WEBHOOK_SECRET` and send the raw JSON body unchanged; restart/redeploy the backend after changing the secret. |
 | Backend fails to start with `RAZORPAY_WEBHOOK_SECRET is required in production` | Add the Razorpay webhook signing secret to the production environment. Locally the endpoint returns `503` until a secret is set. |
+| Backend fails to start with `NIMBUSPOST_WEBHOOK_SECRET is required in production` | Add the NimbusPost tracking webhook signing secret to the production environment (same secret configured in the NimbusPost dashboard). Locally the endpoint returns `503` until a secret is set. |
 | Uploaded image is a placeholder | `IMAGE_STORAGE` is `mock` or Cloudinary credentials are missing; set both env and credentials, then restart. |
 | Admin login rejected | Confirm the account exists and has `role: admin` (via `ADMIN_EMAILS` or the admin role endpoint). Seed is refused in production and is create-only locally, so re-running it never resets an existing password. |

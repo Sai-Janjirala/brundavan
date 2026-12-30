@@ -198,8 +198,14 @@ function OrdersContent() {
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 to-gold-100 text-[8px] font-bold text-plum-700">
-                                Brundavan
+                              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 to-gold-100 p-1.5">
+                                <img
+                                  src="/images/logo-mark.png"
+                                  alt=""
+                                  width={320}
+                                  height={260}
+                                  className="h-auto w-10 opacity-85"
+                                />
                               </div>
                             )}
                           </div>

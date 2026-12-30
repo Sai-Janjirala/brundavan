@@ -41,6 +41,7 @@ Preserve these production values/settings (only change intentionally in Render, 
 - [ ] `OTP_PROVIDER=none` (phone OTP disabled; email/password + Google login only)
 - [ ] `IMAGE_STORAGE=cloudinary`
 - [ ] `CORS_ORIGINS` includes `https://brundavan.pages.dev` (plus custom domain if used; no trailing slash)
+- [ ] `NIMBUSPOST_WEBHOOK_SECRET` is set with the same secret configured in the NimbusPost tracking webhook; production startup fails fast when it is missing.
 - [ ] `MONGODB_URI` points at the intended production Atlas cluster and `MONGODB_DB_NAME` matches the live database.
 - [ ] Cloudinary credentials are present and point at the production folder.
 - [ ] Render start command remains `npm start` (no seed/cleanup command). `render.yaml` start is `npm start`.
@@ -74,4 +75,5 @@ Preserve these production values/settings (only change intentionally in Render, 
 - [ ] Atlas dashboard: confirm backup/snapshot completed and restore point exists; whitelist Render as required.
 - [ ] Cloudinary dashboard: confirm media assets remain present after the test product edit/hide.
 - [ ] Frontend production deployment (`brundavan.pages.dev`) if frontend changes are included.
+- [ ] Before promoting a reconciled release commit to `main`, update the Render service branch setting and the Cloudflare Pages production branch setting from the temporary fix branches to the chosen release branch; keep the current production branches until the new deploy is verified.
 - [ ] Confirm the client admin account role is `admin` in production (manage via `ADMIN_EMAILS` secret or `PATCH /api/admin/users/:id/role`).

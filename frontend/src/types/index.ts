@@ -63,7 +63,6 @@ export interface AuthPayload {
 export interface RegisterInput {
   name: string;
   email: string;
-  phone?: string;
   password: string;
 }
 
@@ -212,6 +211,13 @@ export interface StatusHistoryEntry {
   note: string;
 }
 
+export interface OrderTrackingEvent {
+  status: string;
+  location?: string;
+  message?: string;
+  at?: string | null;
+}
+
 export interface OrderTracking {
   provider?: string;
   courier?: string;
@@ -222,9 +228,31 @@ export interface OrderTracking {
   labelUrl?: string;
   providerOrderId?: string;
   shipmentStatus?: string;
+  statusCode?: string;
+  lastLocation?: string;
+  lastMessage?: string;
+  events?: OrderTrackingEvent[];
   estimatedDeliveryDate?: string | null;
   bookedAt?: string | null;
   lastSyncedAt?: string | null;
+  labelPending?: boolean;
+  labelError?: string;
+}
+
+export interface ShipmentTracking {
+  awb: string;
+  status: string;
+  statusCode?: string;
+  location?: string;
+  message?: string;
+  courier?: string;
+  orderNumber?: string;
+  orderId?: string;
+  estimatedDeliveryDate?: string | null;
+  trackingUrl?: string | null;
+  events: OrderTrackingEvent[];
+  lastSyncedAt?: string | null;
+  cached?: boolean;
 }
 
 export interface Order {
@@ -462,6 +490,45 @@ export interface UpdateOrderStatusPayload {
   tracking?: { courier?: string; trackingNumber?: string; trackingUrl?: string };
 }
 
+export interface CreateShipmentPayload {
+  courierId?: string | null;
+  weightGrams?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+}
+
+export interface ShipmentInfo {
+  provider: string;
+  awb: string | null;
+  courier: string | null;
+  courierId: string | null;
+  trackingUrl: string | null;
+  labelUrl: string | null;
+  labelPending: boolean;
+  labelRetryable: boolean;
+  providerOrderId: string | null;
+  status: string | null;
+  estimatedDeliveryDate: string | null;
+  labelError?: string;
+}
+
+export interface ShipmentResponse {
+  order: Order;
+  shipment: ShipmentInfo;
+  alreadyAvailable?: boolean;
+}
+
+export interface ShippingStatus {
+  provider: string;
+  configured: boolean;
+  warehouseConfigured: boolean;
+  warehouseName: string;
+  pickupPincode: string;
+  webhookConfigured: boolean;
+  baseUrl?: string;
+}
+
 export interface DashboardOverview {
   totalRevenue: number;
   totalOrders: number;
@@ -469,11 +536,15 @@ export interface DashboardOverview {
   averageOrderValue: number;
   ordersToday: number;
   revenueToday: number;
+  revenueThisMonth?: number;
+  ordersThisMonth?: number;
+  pendingToPackCount?: number;
   activeOrders: number;
   customersCount: number;
   productsCount: number;
   activeProductsCount: number;
   lowStockCount: number;
+  lowStockSareeCount?: number;
   outOfStockCount: number;
 }
 
@@ -524,5 +595,6 @@ export interface DashboardStats {
   categorySales: CategorySalesPoint[];
   topProducts: TopProductPoint[];
   lowStockProducts: LowStockProduct[];
+  lowStockSarees?: LowStockProduct[];
   recentOrders: Order[];
 }

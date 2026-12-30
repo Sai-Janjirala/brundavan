@@ -9,6 +9,7 @@ import {
   MapPin,
   MessageCircle,
   Package,
+  RefreshCw,
   Truck,
   X,
 } from 'lucide-react';
@@ -26,9 +27,10 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { errorMessage } from '../lib/api';
 import { formatAddressLine } from '../lib/address';
 import { whatsappUrl } from '../lib/config';
-import { formatCurrency, formatDateTime } from '../lib/format';
+import { formatCurrency, formatDate, formatDateTime } from '../lib/format';
 import { orderService } from '../services/order.service';
-import type { Order } from '../types';
+import { shippingService } from '../services/shipping.service';
+import type { Order, ShipmentTracking } from '../types';
 
 function OrderDetailContent() {
   const { id } = useParams<{ id: string }>();
@@ -43,8 +45,14 @@ function OrderDetailContent() {
   const [reloadKey, setReloadKey] = useState(0);
   const [bannerVisible, setBannerVisible] = useState(placed || paid);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [liveTracking, setLiveTracking] = useState<ShipmentTracking | null>(null);
+  const [trackingLoading, setTrackingLoading] = useState(false);
+  const [trackingError, setTrackingError] = useState('');
+  const [trackingRefreshKey, setTrackingRefreshKey] = useState(0);
 
   useDocumentTitle(order ? `Order ${order.orderNumber}` : 'Order Details');
+
+  const trackingAwb = (order?.tracking?.awb || order?.tracking?.trackingNumber || '').trim();
 
   useEffect(() => {
     setBannerVisible(placed || paid);
@@ -78,6 +86,33 @@ function OrderDetailContent() {
     };
   }, [id, reloadKey]);
 
+  useEffect(() => {
+    if (!trackingAwb) {
+      setLiveTracking(null);
+      setTrackingLoading(false);
+      setTrackingError('');
+      return undefined;
+    }
+    let cancelled = false;
+    setLiveTracking(null);
+    setTrackingLoading(true);
+    setTrackingError('');
+    shippingService
+      .track(trackingAwb)
+      .then((result) => {
+        if (!cancelled) setLiveTracking(result);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setTrackingError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setTrackingLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [trackingAwb, trackingRefreshKey]);
+
   if (loading) {
     return (
       <div className="container-page">
@@ -109,6 +144,27 @@ function OrderDetailContent() {
     (a, b) => new Date(a.changedAt).getTime() - new Date(b.changedAt).getTime(),
   );
   const totalItems = order.itemCount ?? order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const savedTracking = order.tracking;
+  const trackingCourier = liveTracking?.courier || savedTracking?.courier || '';
+  const trackingNumber = savedTracking?.trackingNumber || trackingAwb;
+  const trackingStatus = liveTracking?.status || savedTracking?.shipmentStatus || '';
+  const trackingLocation = liveTracking?.location || savedTracking?.lastLocation || '';
+  const trackingMessage = liveTracking?.message || savedTracking?.lastMessage || '';
+  const trackingEta = liveTracking?.estimatedDeliveryDate || savedTracking?.estimatedDeliveryDate || null;
+  const trackingUrl = liveTracking?.trackingUrl || savedTracking?.trackingUrl || '';
+  const trackingSyncedAt = liveTracking?.lastSyncedAt || savedTracking?.lastSyncedAt || null;
+  const trackingEvents =
+    liveTracking?.events && liveTracking.events.length > 0
+      ? liveTracking.events
+      : savedTracking?.events || [];
+  const hasTrackingDetails = Boolean(
+    savedTracking &&
+      (trackingCourier ||
+        trackingNumber ||
+        trackingUrl ||
+        trackingStatus ||
+        trackingEvents.length > 0),
+  );
   const helpMessage = whatsappUrl(
     `Hello Brundavan Fashions! I need help with my order #${order.orderNumber}.`,
   );
@@ -210,8 +266,14 @@ function OrderDetailContent() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 to-gold-100 text-[9px] font-bold text-plum-700">
-                        Brundavan
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 to-gold-100 p-2">
+                        <img
+                          src="/images/logo-mark.png"
+                          alt=""
+                          width={320}
+                          height={260}
+                          className="h-auto w-12 opacity-85"
+                        />
                       </div>
                     )}
                   </Link>
@@ -377,41 +439,122 @@ function OrderDetailContent() {
             </div>
           </section>
 
-          {order.tracking &&
-          (order.tracking.courier ||
-            order.tracking.trackingNumber ||
-            order.tracking.trackingUrl) ? (
+          {hasTrackingDetails ? (
             <section className="card p-5">
-              <h2 className="flex items-center gap-2 font-display text-xl font-bold text-plum-950">
-                <Truck className="h-5 w-5 text-plum-600" aria-hidden="true" />
-                Shipment tracking
-              </h2>
-              <div className="mt-3 space-y-1.5 text-sm">
-                {order.tracking.courier ? (
-                  <p className="text-plum-700">
-                    Courier: <span className="font-semibold text-plum-950">{order.tracking.courier}</span>
-                  </p>
-                ) : null}
-                {order.tracking.trackingNumber ? (
-                  <p className="text-plum-700">
-                    Tracking no:{' '}
-                    <span className="font-mono font-semibold text-plum-950">
-                      {order.tracking.trackingNumber}
-                    </span>
-                  </p>
-                ) : null}
-                {order.tracking.trackingUrl ? (
-                  <a
-                    href={order.tracking.trackingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="link-quiet mt-2 inline-flex items-center gap-1.5 text-sm font-bold"
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="flex items-center gap-2 font-display text-xl font-bold text-plum-950">
+                  <Truck className="h-5 w-5 text-plum-600" aria-hidden="true" />
+                  Shipment tracking
+                </h2>
+                {trackingAwb ? (
+                  <button
+                    type="button"
+                    onClick={() => setTrackingRefreshKey((key) => key + 1)}
+                    disabled={trackingLoading}
+                    className="link-quiet inline-flex shrink-0 items-center gap-1 text-xs font-semibold disabled:opacity-60"
                   >
-                    Track shipment
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${trackingLoading ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    {trackingLoading ? 'Updating…' : 'Refresh'}
+                  </button>
                 ) : null}
               </div>
+
+              <div className="mt-3 space-y-1.5 text-sm">
+                {trackingCourier ? (
+                  <p className="text-plum-700">
+                    Courier: <span className="font-semibold text-plum-950">{trackingCourier}</span>
+                  </p>
+                ) : null}
+                {trackingNumber ? (
+                  <p className="text-plum-700">
+                    Tracking no:{' '}
+                    <span className="font-mono font-semibold text-plum-950">{trackingNumber}</span>
+                  </p>
+                ) : null}
+              </div>
+
+              {trackingStatus && trackingStatus !== 'Unknown' ? (
+                <div className="mt-3 rounded-xl bg-plum-50 px-3.5 py-3 text-sm">
+                  <p className="text-[10px] font-bold tracking-wide text-plum-500 uppercase">
+                    Current status
+                  </p>
+                  <p className="mt-0.5 font-bold text-plum-950">{trackingStatus}</p>
+                  {trackingMessage ? (
+                    <p className="mt-1 text-xs leading-relaxed text-plum-600">{trackingMessage}</p>
+                  ) : null}
+                  {trackingLocation ? (
+                    <p className="mt-1 text-xs text-plum-600">Location: {trackingLocation}</p>
+                  ) : null}
+                  {trackingEta ? (
+                    <p className="mt-1 text-xs text-plum-600">
+                      Expected delivery: {formatDate(trackingEta)}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {trackingError ? (
+                <p className="mt-2 text-xs text-amber-700">
+                  Live tracking is temporarily unavailable
+                  {trackingStatus ? ' — showing the last saved update' : ''}.
+                </p>
+              ) : null}
+
+              {trackingEvents.length > 0 ? (
+                <ol className="mt-4 space-y-4 border-l border-plum-900/10 pl-5">
+                  {trackingEvents.map((event, index) => {
+                    const heading = event.status || event.message || 'Shipment update';
+                    const detail =
+                      event.message && event.message !== heading ? event.message : '';
+                    return (
+                      <li key={`${event.at || 'event'}-${index}`} className="relative">
+                        <span
+                          className={`absolute top-1 -left-[25px] h-2.5 w-2.5 rounded-full ring-4 ${
+                            index === 0 ? 'bg-plum-800 ring-plum-100' : 'bg-plum-300 ring-white'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <p className="text-xs font-bold text-plum-900">{heading}</p>
+                        {event.location || detail ? (
+                          <p className="mt-0.5 text-xs leading-relaxed text-plum-600">
+                            {[event.location, detail].filter(Boolean).join(' · ')}
+                          </p>
+                        ) : null}
+                        {event.at ? (
+                          <p className="mt-0.5 text-[11px] text-plum-500">
+                            {formatDateTime(event.at)}
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : !trackingLoading && trackingAwb && !trackingStatus ? (
+                <p className="mt-3 text-xs text-plum-600">
+                  Tracking updates will appear here once the courier scans your parcel.
+                </p>
+              ) : null}
+
+              {trackingSyncedAt ? (
+                <p className="mt-3 text-[11px] text-plum-500">
+                  Last updated {formatDateTime(trackingSyncedAt)}
+                </p>
+              ) : null}
+
+              {trackingUrl ? (
+                <a
+                  href={trackingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-quiet mt-3 inline-flex items-center gap-1.5 text-sm font-bold"
+                >
+                  Track on courier site
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              ) : null}
             </section>
           ) : null}
 

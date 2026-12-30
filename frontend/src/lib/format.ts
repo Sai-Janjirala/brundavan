@@ -66,6 +66,19 @@ export function initialsOf(name: string | undefined | null): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+export function customerWhatsAppUrl(
+  phone: string | null | undefined,
+  message = '',
+): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  let number = digits;
+  if (digits.length === 11 && digits.startsWith('0')) number = `91${digits.slice(1)}`;
+  else if (digits.length === 10) number = `91${digits}`;
+  else if (digits.length === 13 && digits.startsWith('091')) number = digits.slice(1);
+  const query = message ? `?text=${encodeURIComponent(message)}` : '';
+  return `https://wa.me/${number}${query}`;
+}
+
 export function clampQuantity(value: number, stock: number, maxPerItem = 10): number {
   const safeStock = Number.isFinite(stock) ? Math.max(0, Math.floor(stock)) : 0;
   const upper = Math.max(0, Math.min(safeStock, maxPerItem));

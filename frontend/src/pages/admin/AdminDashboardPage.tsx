@@ -1,56 +1,36 @@
 import {
   Boxes,
-  Clock3,
+  CalendarDays,
   IndianRupee,
+  MessageCircle,
   Package,
+  RefreshCw,
   ShoppingBag,
   TriangleAlert,
-  Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { ErrorState, StatusBadge } from '../../components/common/ui';
+import { EmptyState, ErrorState, StatusBadge } from '../../components/common/ui';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { errorMessage, isAbortError } from '../../lib/api';
-import { formatCurrency, formatDate, formatDateTime } from '../../lib/format';
+import {
+  customerWhatsAppUrl,
+  formatCurrency,
+  formatShortDateTime,
+} from '../../lib/format';
 import { adminService } from '../../services/admin.service';
-import type {
-  DashboardStats,
-  Order,
-  OrderStatus,
-  PaymentMethod,
-} from '../../types';
+import type { DashboardStats, Order } from '../../types';
 
 const RANGE_OPTIONS = [7, 30, 90];
-
-const STATUS_ORDER: OrderStatus[] = ['Placed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
-const STATUS_COLORS: Record<OrderStatus, string> = {
-  Placed: '#e0a92e',
-  Packed: '#0284c7',
-  Shipped: '#4f46e5',
-  Delivered: '#059669',
-  Cancelled: '#e11d48',
-};
-
-const PAYMENT_ORDER: PaymentMethod[] = ['Razorpay', 'COD'];
-const PAYMENT_COLORS: Record<PaymentMethod, string> = {
-  Razorpay: '#4a0e5c',
-  COD: '#e0a92e',
-};
 
 const MONTHS = [
   'Jan',
@@ -89,26 +69,19 @@ function customerName(order: Order): string {
   return order.shippingAddress.fullName || 'Customer';
 }
 
-function customerMeta(order: Order): string {
+function customerPhone(order: Order): string {
   if (order.customer && typeof order.customer === 'object') {
-    return [order.customer.phone, order.customer.email].filter(Boolean).join(' · ');
+    return order.customer.phone || order.shippingAddress.phone || '';
   }
   return order.shippingAddress.phone || '';
 }
 
-function ChartEmpty({ message }: { message: string }) {
-  return (
-    <div className="flex h-56 items-center justify-center rounded-xl bg-cream-100/60 px-4 text-center text-sm text-plum-500">
-      {message}
-    </div>
-  );
-}
-
 export function AdminDashboardPage() {
-  useDocumentTitle('Admin Dashboard');
+  useDocumentTitle('Overview · Admin');
 
   const [days, setDays] = useState(30);
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [pendingOrders, setPendingOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -136,169 +109,143 @@ export function AdminDashboardPage() {
     };
   }, [days, reloadKey]);
 
-  const statusData = stats
-    ? STATUS_ORDER.map((status) => ({
-        name: status,
-        value: stats.statusCounts?.[status] ?? 0,
-      }))
-    : [];
-  const statusTotal = statusData.reduce((sum, item) => sum + item.value, 0);
-
-  const paymentData = stats
-    ? PAYMENT_ORDER.map((method) => ({
-        name: method === 'COD' ? 'Cash on Delivery' : 'Online (Razorpay)',
-        method,
-        count: stats.paymentMethods?.[method]?.count ?? 0,
-        revenue: stats.paymentMethods?.[method]?.revenue ?? 0,
-      }))
-    : [];
-  const paymentTotal = paymentData.reduce((sum, item) => sum + item.count, 0);
+  useEffect(() => {
+    let cancelled = false;
+    adminService
+      .listOrders({ page: 1, limit: 5, status: 'Placed', sort: 'oldest' })
+      .then((result) => {
+        if (!cancelled) setPendingOrders(result.items || []);
+      })
+      .catch(() => {
+        if (!cancelled) setPendingOrders([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const overview = stats?.overview;
+  const lowStockList = stats
+    ? (stats.lowStockSarees ?? stats.lowStockProducts.filter((product) => product.stock <= 2))
+    : [];
+  const lowStockCount = overview?.lowStockSareeCount ?? lowStockList.length;
+  const monthRevenue = overview?.revenueThisMonth ?? 0;
+  const monthOrders = overview?.ordersThisMonth ?? 0;
+  const pendingCount = overview?.pendingToPackCount ?? pendingOrders.length;
 
   const kpis = overview
     ? [
         {
-          label: 'Total revenue',
-          value: formatCurrency(overview.totalRevenue),
-          hint: `Avg. order ${formatCurrency(overview.averageOrderValue)}`,
+          label: "Today's revenue",
+          value: formatCurrency(overview.revenueToday),
+          hint: `${overview.ordersToday} ${overview.ordersToday === 1 ? 'order' : 'orders'} today`,
           icon: IndianRupee,
           tone: 'bg-emerald-50 text-emerald-700',
         },
         {
+          label: 'This month',
+          value: formatCurrency(monthRevenue),
+          hint: `${monthOrders} ${monthOrders === 1 ? 'order' : 'orders'} this month`,
+          icon: CalendarDays,
+          tone: 'bg-sky-50 text-sky-700',
+        },
+        {
           label: 'Total orders',
           value: String(overview.totalOrders),
-          hint: `${overview.paidOrders} paid · ${overview.activeOrders} active`,
+          hint: `${overview.activeOrders} active now`,
           icon: ShoppingBag,
           tone: 'bg-plum-100 text-plum-700',
         },
         {
-          label: 'Orders today',
-          value: String(overview.ordersToday),
-          hint: `Revenue ${formatCurrency(overview.revenueToday)}`,
-          icon: Clock3,
-          tone: 'bg-sky-50 text-sky-700',
-        },
-        {
-          label: 'Active orders',
-          value: String(overview.activeOrders),
-          hint: 'Placed, packed or shipped',
+          label: 'Pending to pack',
+          value: String(pendingCount),
+          hint: 'New orders waiting',
           icon: Package,
-          tone: 'bg-indigo-50 text-indigo-700',
-        },
-        {
-          label: 'Customers',
-          value: String(overview.customersCount),
-          hint: 'Registered customers',
-          icon: Users,
-          tone: 'bg-gold-100 text-gold-700',
-        },
-        {
-          label: 'Products',
-          value: String(overview.productsCount),
-          hint: `${overview.activeProductsCount} active in store`,
-          icon: Boxes,
-          tone: 'bg-cream-200 text-plum-800',
-        },
-        {
-          label: 'Low stock',
-          value: String(overview.lowStockCount),
-          hint: 'At or below threshold',
-          icon: TriangleAlert,
           tone: 'bg-amber-50 text-amber-700',
         },
         {
-          label: 'Out of stock',
-          value: String(overview.outOfStockCount),
-          hint: 'Needs restocking',
+          label: 'Low stock (≤ 2)',
+          value: String(lowStockCount),
+          hint: 'Active sarees to restock',
           icon: TriangleAlert,
           tone: 'bg-rose-50 text-rose-700',
+        },
+        {
+          label: 'Live products',
+          value: String(overview.activeProductsCount),
+          hint: `${overview.productsCount} total in catalogue`,
+          icon: Boxes,
+          tone: 'bg-gold-100 text-gold-800',
         },
       ]
     : [];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="eyebrow">Admin overview</p>
-          <h1 className="mt-1 font-display text-3xl font-bold text-plum-950 sm:text-4xl">
-            Dashboard
+          <p className="eyebrow">Shop admin</p>
+          <h1 className="mt-0.5 font-display text-2xl font-bold text-plum-950 sm:text-3xl">
+            Overview
           </h1>
-          <p className="mt-1 text-sm text-plum-600">
-            Live store performance, stock health and recent orders.
+          <p className="mt-0.5 text-xs text-plum-600 sm:text-sm">
+            Today&apos;s sales, orders waiting to pack and low-stock sarees.
           </p>
         </div>
-        <div className="flex items-center gap-1.5" role="group" aria-label="Stats date range">
-          <span className="mr-1 text-xs font-semibold tracking-wide text-plum-500 uppercase">
-            Range
-          </span>
-          {RANGE_OPTIONS.map((option) => {
-            const active = days === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setDays(option)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                  active
-                    ? 'bg-plum-800 text-white shadow-sm'
-                    : 'border border-plum-900/10 bg-white text-plum-700 hover:bg-plum-50'
-                }`}
-              >
-                {option} days
-              </button>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          className="btn-outline h-9 px-3.5 text-xs"
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          Refresh
+        </button>
       </header>
 
       {loading ? (
-        <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, index) => (
-              <div key={index} className="card space-y-3 p-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="card space-y-2.5 p-4">
+                <div className="skeleton h-3 w-20 rounded-full" />
+                <div className="skeleton h-7 w-28 rounded-full" />
                 <div className="skeleton h-3 w-24 rounded-full" />
-                <div className="skeleton h-7 w-32 rounded-full" />
-                <div className="skeleton h-3 w-36 rounded-full" />
               </div>
             ))}
           </div>
-          <div className="grid gap-5 xl:grid-cols-3">
-            <div className="card skeleton h-80 xl:col-span-2" />
-            <div className="card skeleton h-80" />
-          </div>
+          <div className="card skeleton h-56" />
         </div>
       ) : error || !stats || !overview ? (
         <div className="card">
           <ErrorState
-            title="Couldn't load the dashboard"
+            title="Couldn't load the overview"
             message={error || 'Dashboard statistics are unavailable right now.'}
             onRetry={() => setReloadKey((key) => key + 1)}
           />
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {kpis.map((kpi) => {
               const Icon = kpi.icon;
               return (
-                <article key={kpi.label} className="card p-4">
-                  <div className="flex items-start justify-between gap-3">
+                <article key={kpi.label} className="card p-3.5 sm:p-4">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-bold tracking-wide text-plum-500 uppercase">
+                      <p className="text-[10px] leading-tight font-bold tracking-wide text-plum-500 uppercase sm:text-[11px]">
                         {kpi.label}
                       </p>
-                      <p className="mt-1.5 font-display text-2xl font-bold text-plum-950">
+                      <p className="mt-1.5 font-display text-xl leading-tight font-bold text-plum-950 sm:text-2xl">
                         {kpi.value}
                       </p>
-                      <p className="mt-1 text-xs text-plum-500">{kpi.hint}</p>
+                      <p className="mt-1 text-[11px] leading-snug text-plum-500 sm:text-xs">
+                        {kpi.hint}
+                      </p>
                     </div>
                     <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${kpi.tone}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${kpi.tone}`}
                     >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
+                      <Icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
                     </span>
                   </div>
                 </article>
@@ -306,24 +253,185 @@ export function AdminDashboardPage() {
             })}
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-3">
-            <section className="card p-5 xl:col-span-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-plum-950">Revenue trend</h2>
-                  <p className="mt-0.5 text-xs text-plum-500">
-                    Paid revenue over the last {stats.rangeDays} days (IST)
-                  </p>
-                </div>
-                <p className="text-xs font-semibold text-plum-600">
-                  Generated {formatDateTime(stats.generatedAt)}
+          <section className="card overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-plum-900/10 px-4 py-3.5 sm:px-5">
+              <div>
+                <h2 className="font-display text-lg font-bold text-plum-950 sm:text-xl">
+                  Pending to pack
+                </h2>
+                <p className="text-[11px] text-plum-500 sm:text-xs">
+                  Newest orders that need packing
                 </p>
               </div>
-              <div className="mt-4 h-72 w-full">
+              <Link to="/admin/orders" className="link-quiet text-xs">
+                All orders
+              </Link>
+            </div>
+            {pendingOrders.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-plum-500">
+                All caught up — no orders waiting to be packed.
+              </p>
+            ) : (
+              <ul className="divide-y divide-plum-900/10">
+                {pendingOrders.map((order) => {
+                  const phone = customerPhone(order);
+                  return (
+                    <li key={order.id} className="px-4 py-3.5 sm:px-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <Link
+                            to={`/admin/orders/${order.id}`}
+                            className="font-bold text-plum-950 hover:text-plum-700"
+                          >
+                            #{order.orderNumber}
+                          </Link>
+                          <p className="mt-0.5 truncate text-sm font-semibold text-plum-900">
+                            {customerName(order)}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-plum-500">
+                            {order.shippingAddress.city}, {order.shippingAddress.state} ·{' '}
+                            {formatShortDateTime(order.createdAt)}
+                          </p>
+                        </div>
+                        <p className="shrink-0 text-sm font-bold text-plum-950">
+                          {formatCurrency(order.totalAmount)}
+                        </p>
+                      </div>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <StatusBadge status={order.orderStatus} />
+                        <StatusBadge status={order.paymentStatus} kind="payment" />
+                        {phone ? (
+                          <a
+                            href={customerWhatsAppUrl(
+                              phone,
+                              `Hello ${customerName(order)}, this is Brundavan Fashions regarding your order #${order.orderNumber}.`,
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            WhatsApp
+                          </a>
+                        ) : null}
+                        <Link
+                          to={`/admin/orders/${order.id}`}
+                          className="btn-outline h-8 px-3 text-xs"
+                        >
+                          Pack / details
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
+            <section className="card overflow-hidden">
+              <div className="flex items-center justify-between gap-2 border-b border-plum-900/10 px-4 py-3.5 sm:px-5">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-plum-950 sm:text-xl">
+                    Low stock sarees
+                  </h2>
+                  <p className="text-[11px] text-plum-500 sm:text-xs">
+                    Active sarees with stock of 2 or less
+                  </p>
+                </div>
+                <Link to="/admin/products" className="link-quiet text-xs">
+                  Products
+                </Link>
+              </div>
+              {lowStockList.length === 0 ? (
+                <p className="px-4 py-8 text-center text-sm text-emerald-700">
+                  All active sarees are healthily stocked.
+                </p>
+              ) : (
+                <ul className="divide-y divide-plum-900/10">
+                  {lowStockList.map((product) => (
+                    <li
+                      key={product.id}
+                      className="flex items-center gap-3 px-4 py-3 sm:px-5"
+                    >
+                      <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-plum-900/10 bg-plum-100">
+                        {product.image ? (
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 to-gold-100 text-[8px] font-bold text-plum-700">
+                            Saree
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-plum-950">
+                          {product.name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-plum-500">
+                          {[product.sku, product.category].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                          product.stock <= 0
+                            ? 'border-rose-200 bg-rose-50 text-rose-700'
+                            : 'border-amber-200 bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {product.stock} left
+                      </span>
+                      <Link
+                        to={`/admin/products?search=${encodeURIComponent(product.sku || product.name)}`}
+                        className="link-quiet shrink-0 text-xs"
+                      >
+                        Restock
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="card p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-plum-950 sm:text-xl">
+                    Revenue trend
+                  </h2>
+                  <p className="text-[11px] text-plum-500 sm:text-xs">
+                    Paid revenue in the selected period
+                  </p>
+                </div>
+                <div className="flex items-center gap-1" role="group" aria-label="Stats date range">
+                  {RANGE_OPTIONS.map((option) => {
+                    const active = days === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setDays(option)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                          active
+                            ? 'bg-plum-800 text-white shadow-sm'
+                            : 'border border-plum-900/10 bg-white text-plum-700 hover:bg-plum-50'
+                        }`}
+                      >
+                        {option}d
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="mt-3 h-48 w-full sm:h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={stats.dailySales}
-                    margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                    margin={{ top: 8, right: 6, left: 0, bottom: 0 }}
                   >
                     <defs>
                       <linearGradient id="adminRevenueFill" x1="0" y1="0" x2="0" y2="1">
@@ -335,17 +443,17 @@ export function AdminDashboardPage() {
                     <XAxis
                       dataKey="date"
                       tickFormatter={(value) => formatChartDate(String(value))}
-                      tick={{ fontSize: 11, fill: '#6e3480' }}
+                      tick={{ fontSize: 10, fill: '#6e3480' }}
                       tickLine={false}
                       axisLine={{ stroke: '#e4cce9' }}
-                      minTickGap={24}
+                      minTickGap={28}
                     />
                     <YAxis
                       tickFormatter={(value) => formatCompactCurrency(Number(value))}
-                      tick={{ fontSize: 11, fill: '#6e3480' }}
+                      tick={{ fontSize: 10, fill: '#6e3480' }}
                       tickLine={false}
                       axisLine={false}
-                      width={56}
+                      width={48}
                     />
                     <Tooltip
                       formatter={(value) => formatCurrency(Number(value))}
@@ -368,360 +476,57 @@ export function AdminDashboardPage() {
                 </ResponsiveContainer>
               </div>
             </section>
-
-            <section className="card p-5">
-              <h2 className="font-display text-xl font-bold text-plum-950">Orders by status</h2>
-              <p className="mt-0.5 text-xs text-plum-500">All orders, all time</p>
-              {statusTotal === 0 ? (
-                <div className="mt-4">
-                  <ChartEmpty message="No orders yet. Once customers order, status breakdown will appear here." />
-                </div>
-              ) : (
-                <>
-                  <div className="mt-2 h-52 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={statusData.filter((item) => item.value > 0)}
-                          dataKey="value"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={48}
-                          outerRadius={78}
-                          paddingAngle={2}
-                        >
-                          {statusData
-                            .filter((item) => item.value > 0)
-                            .map((item) => (
-                              <Cell
-                                key={item.name}
-                                fill={STATUS_COLORS[item.name as OrderStatus]}
-                              />
-                            ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{
-                            borderRadius: 12,
-                            border: '1px solid #e4cce9',
-                            fontSize: 12,
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <ul className="mt-2 space-y-2">
-                    {statusData.map((item) => (
-                      <li
-                        key={item.name}
-                        className="flex items-center justify-between gap-3 text-sm"
-                      >
-                        <span className="flex items-center gap-2 text-plum-700">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: STATUS_COLORS[item.name as OrderStatus] }}
-                            aria-hidden="true"
-                          />
-                          {item.name}
-                        </span>
-                        <span className="font-bold text-plum-950">{item.value}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
-          </div>
-
-          <div className="grid gap-5 xl:grid-cols-3">
-            <section className="card p-5">
-              <h2 className="font-display text-xl font-bold text-plum-950">Payment mix</h2>
-              <p className="mt-0.5 text-xs text-plum-500">Orders by payment method</p>
-              {paymentTotal === 0 ? (
-                <div className="mt-4">
-                  <ChartEmpty message="No payment data yet." />
-                </div>
-              ) : (
-                <>
-                  <div className="mt-2 h-48 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={paymentData.filter((item) => item.count > 0)}
-                          dataKey="count"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={44}
-                          outerRadius={72}
-                          paddingAngle={2}
-                        >
-                          {paymentData
-                            .filter((item) => item.count > 0)
-                            .map((item) => (
-                              <Cell
-                                key={item.method}
-                                fill={PAYMENT_COLORS[item.method]}
-                              />
-                            ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{
-                            borderRadius: 12,
-                            border: '1px solid #e4cce9',
-                            fontSize: 12,
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <ul className="mt-2 space-y-2.5">
-                    {paymentData.map((item) => (
-                      <li key={item.method} className="flex items-center justify-between gap-3 text-sm">
-                        <span className="flex items-center gap-2 text-plum-700">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: PAYMENT_COLORS[item.method] }}
-                            aria-hidden="true"
-                          />
-                          {item.name}
-                        </span>
-                        <span className="text-right">
-                          <span className="font-bold text-plum-950">{item.count}</span>
-                          <span className="ml-1.5 text-xs text-plum-500">
-                            {formatCurrency(item.revenue)}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
-
-            <section className="card p-5 xl:col-span-2">
-              <h2 className="font-display text-xl font-bold text-plum-950">Category sales</h2>
-              <p className="mt-0.5 text-xs text-plum-500">
-                Paid revenue by category in the selected period
-              </p>
-              {stats.categorySales.length === 0 ? (
-                <div className="mt-4">
-                  <ChartEmpty message="No paid sales in this period yet." />
-                </div>
-              ) : (
-                <div className="mt-4 h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={stats.categorySales}
-                      margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#ead7b8" vertical={false} />
-                      <XAxis
-                        dataKey="name"
-                        tick={{ fontSize: 10, fill: '#6e3480' }}
-                        tickLine={false}
-                        axisLine={{ stroke: '#e4cce9' }}
-                        interval={0}
-                        angle={-16}
-                        textAnchor="end"
-                        height={52}
-                      />
-                      <YAxis
-                        tickFormatter={(value) => formatCompactCurrency(Number(value))}
-                        tick={{ fontSize: 11, fill: '#6e3480' }}
-                        tickLine={false}
-                        axisLine={false}
-                        width={56}
-                      />
-                      <Tooltip
-                        formatter={(value) => formatCurrency(Number(value))}
-                        cursor={{ fill: 'rgba(74, 14, 92, 0.06)' }}
-                        contentStyle={{
-                          borderRadius: 12,
-                          border: '1px solid #e4cce9',
-                          fontSize: 12,
-                        }}
-                      />
-                      <Bar dataKey="revenue" name="Revenue" fill="#4a0e5c" radius={[8, 8, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </section>
-          </div>
-
-          <div className="grid gap-5 xl:grid-cols-3">
-            <section className="card p-5 xl:col-span-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-plum-950">Top products</h2>
-                  <p className="mt-0.5 text-xs text-plum-500">
-                    Best sellers by paid revenue in the selected period
-                  </p>
-                </div>
-              </div>
-              {stats.topProducts.length === 0 ? (
-                <p className="mt-4 rounded-xl bg-cream-100/60 px-4 py-6 text-center text-sm text-plum-500">
-                  No paid sales in this period yet.
-                </p>
-              ) : (
-                <ul className="mt-4 divide-y divide-plum-900/10">
-                  {stats.topProducts.map((item, index) => (
-                    <li
-                      key={item.productId}
-                      className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                      <span className="w-5 shrink-0 text-center text-sm font-bold text-plum-400">
-                        {index + 1}
-                      </span>
-                      <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-plum-900/10 bg-plum-100">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 to-gold-100 text-[8px] font-bold text-plum-700">
-                            Saree
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-plum-950">{item.name}</p>
-                        <p className="mt-0.5 text-xs text-plum-500">
-                          {item.units} unit(s) · {item.orders} order(s)
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-sm font-bold text-plum-950">
-                        {formatCurrency(item.revenue)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section className="card p-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-plum-950">Low stock alerts</h2>
-                  <p className="mt-0.5 text-xs text-plum-500">Active products needing attention</p>
-                </div>
-              </div>
-              {stats.lowStockProducts.length === 0 ? (
-                <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-6 text-center text-sm text-emerald-800">
-                  All active products are healthily stocked.
-                </p>
-              ) : (
-                <ul className="mt-4 divide-y divide-plum-900/10">
-                  {stats.lowStockProducts.map((product) => (
-                    <li
-                      key={product.id}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-plum-950">
-                          {product.name}
-                        </p>
-                        <p className="mt-0.5 text-xs text-plum-500">
-                          {[product.sku, product.category].filter(Boolean).join(' · ')}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span
-                          className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-                            product.stock <= 0
-                              ? 'border-rose-200 bg-rose-50 text-rose-700'
-                              : 'border-amber-200 bg-amber-50 text-amber-800'
-                          }`}
-                        >
-                          {product.stock}
-                        </span>
-                        <Link
-                          to={`/admin/products?search=${encodeURIComponent(product.sku || product.name)}`}
-                          className="link-quiet text-xs"
-                        >
-                          Manage
-                        </Link>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
           </div>
 
           <section className="card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-plum-900/10 px-5 py-4">
+            <div className="flex items-center justify-between gap-2 border-b border-plum-900/10 px-4 py-3.5 sm:px-5">
               <div>
-                <h2 className="font-display text-xl font-bold text-plum-950">Recent orders</h2>
-                <p className="mt-0.5 text-xs text-plum-500">Latest 5 orders across the store</p>
+                <h2 className="font-display text-lg font-bold text-plum-950 sm:text-xl">
+                  Recent orders
+                </h2>
+                <p className="text-[11px] text-plum-500 sm:text-xs">Latest 5 orders</p>
               </div>
               <Link to="/admin/orders" className="link-quiet text-xs">
-                View all orders
+                View all
               </Link>
             </div>
             {stats.recentOrders.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-plum-500">No orders yet.</p>
+              <EmptyState
+                icon={<ShoppingBag className="h-6 w-6" aria-hidden="true" />}
+                title="No orders yet"
+                description="New orders from the storefront will appear here."
+              />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-cream-100/60 text-[11px] font-bold tracking-wide text-plum-500 uppercase">
-                    <tr>
-                      <th className="px-5 py-3">Order</th>
-                      <th className="px-4 py-3">Customer</th>
-                      <th className="px-4 py-3">Placed</th>
-                      <th className="px-4 py-3 text-right">Total</th>
-                      <th className="px-4 py-3">Payment</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-5 py-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-plum-900/10">
-                    {stats.recentOrders.map((order) => (
-                      <tr key={order.id} className="hover:bg-cream-50">
-                        <td className="px-5 py-3">
-                          <p className="font-bold text-plum-950">#{order.orderNumber}</p>
-                          <p className="mt-0.5 text-xs text-plum-500">
-                            {order.itemCount ?? order.items.reduce((sum, item) => sum + item.quantity, 0)}{' '}
-                            item(s)
-                          </p>
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-plum-900">{customerName(order)}</p>
-                          <p className="mt-0.5 text-xs text-plum-500">{customerMeta(order)}</p>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-plum-700">
-                          {formatDate(order.createdAt)}
-                        </td>
-                        <td className="px-4 py-3 text-right font-bold whitespace-nowrap text-plum-950">
+              <ul className="divide-y divide-plum-900/10">
+                {stats.recentOrders.map((order) => (
+                  <li key={order.id} className="px-4 py-3.5 sm:px-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/admin/orders/${order.id}`}
+                          className="font-bold text-plum-950 hover:text-plum-700"
+                        >
+                          #{order.orderNumber}
+                        </Link>
+                        <p className="mt-0.5 truncate text-sm font-semibold text-plum-900">
+                          {customerName(order)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-plum-500">
+                          {formatShortDateTime(order.createdAt)} · {order.paymentMethod === 'COD' ? 'COD' : 'Razorpay'}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-sm font-bold text-plum-950">
                           {formatCurrency(order.totalAmount)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col items-start gap-1">
-                            <span className="text-xs font-semibold text-plum-700">
-                              {order.paymentMethod}
-                            </span>
-                            <StatusBadge status={order.paymentStatus} kind="payment" />
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
+                        </p>
+                        <div className="mt-1 flex flex-wrap justify-end gap-1">
                           <StatusBadge status={order.orderStatus} />
-                        </td>
-                        <td className="px-5 py-3 text-right">
-                          <Link
-                            to={`/admin/orders/${order.id}`}
-                            className="btn-outline h-8 px-3.5 text-xs"
-                          >
-                            View
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </>

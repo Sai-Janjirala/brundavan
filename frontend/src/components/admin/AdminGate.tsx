@@ -1,4 +1,4 @@
-import { ArrowLeft, LockKeyhole, ShieldAlert } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -23,9 +23,13 @@ export function AdminGate({ children }: { children: ReactNode }) {
       <>
         <div className="flex min-h-screen items-center justify-center bg-cream-50 px-4 py-16">
           <div className="card w-full max-w-md p-8 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-plum-100 text-plum-700">
-              <LockKeyhole className="h-6 w-6" aria-hidden="true" />
-            </div>
+            <img
+              src="/images/logo-lockup.png"
+              alt="Brundavan Fashions"
+              width={360}
+              height={367}
+              className="mx-auto mb-4 h-auto w-36"
+            />
             <h1 className="font-display text-2xl font-bold text-plum-900">Admin sign in</h1>
             <p className="mt-2 text-sm leading-relaxed text-plum-600">
               Sign in with your administrator account to manage products, orders, categories and
@@ -53,9 +57,13 @@ export function AdminGate({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-cream-50 px-4 py-16">
         <div className="card w-full max-w-md p-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-            <ShieldAlert className="h-6 w-6" aria-hidden="true" />
-          </div>
+          <img
+            src="/images/logo-lockup.png"
+            alt="Brundavan Fashions"
+            width={360}
+            height={367}
+            className="mx-auto mb-4 h-auto w-36"
+          />
           <h1 className="font-display text-2xl font-bold text-plum-900">Admin access required</h1>
           <p className="mt-2 text-sm leading-relaxed text-plum-600">
             You are signed in as <span className="font-semibold text-plum-900">{user.name}</span>

@@ -152,11 +152,14 @@ export function ProductDetailPage() {
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-plum-100 via-cream-100 to-gold-100 p-8 text-center">
-                <span className="font-display text-3xl font-bold text-plum-800">Brundavan</span>
-                <span className="mt-1 text-[10px] font-bold tracking-[0.3em] text-plum-500 uppercase">
-                  Fashions
-                </span>
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-plum-100 via-cream-100 to-gold-100 p-8">
+                <img
+                  src="/images/logo-lockup.png"
+                  alt=""
+                  width={360}
+                  height={367}
+                  className="h-auto w-44 opacity-90"
+                />
               </div>
             )}
 

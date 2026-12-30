@@ -570,6 +570,45 @@ try {
   });
   assert.equal(invalidSignatureRes.status, 400);
 
+  const newFormatPayload = JSON.stringify({
+    event: 'shipment.updated',
+    data: {
+      awb: 'AWB123456',
+      status: 'In transit',
+      location: 'Hyderabad',
+      message: 'Reached sorting facility',
+      scans: [
+        {
+          status: 'In transit',
+          location: 'Hyderabad',
+          message: 'Reached sorting facility',
+          timestamp: '2027-01-06T08:30:00.000Z',
+        },
+      ],
+    },
+  });
+  const newFormatWebhookRes = await originalFetch(`${base}/api/shipping/webhook/nimbuspost`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-nimbus-signature': signWebhook(newFormatPayload),
+    },
+    body: newFormatPayload,
+  });
+  const newFormatWebhookBody = await newFormatWebhookRes.json();
+  assert.equal(newFormatWebhookRes.status, 200, JSON.stringify(newFormatWebhookBody));
+  assert.equal(newFormatWebhookBody.data.updated, true);
+  assert.equal(newFormatWebhookBody.data.status, 'In transit');
+  const afterNewFormatWebhookOrder = await Order.findById(trackingOrder._id);
+  assert.equal(afterNewFormatWebhookOrder.tracking.shipmentStatus, 'In transit');
+  assert.equal(afterNewFormatWebhookOrder.tracking.lastLocation, 'Hyderabad');
+  assert.ok(afterNewFormatWebhookOrder.tracking.lastSyncedAt instanceof Date);
+  assert.ok(
+    afterNewFormatWebhookOrder.tracking.lastSyncedAt.getTime() >=
+      storedTrackingOrder.tracking.lastSyncedAt.getTime(),
+  );
+  console.log('PASS signed NimbusPost webhook accepts x-nimbus-signature header');
+
   const webhookRes = await originalFetch(`${base}/api/shipping/webhook/nimbuspost`, {
     method: 'POST',
     headers: {

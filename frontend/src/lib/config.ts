@@ -1,24 +1,34 @@
 function trimTrailingSlash(value: string): string {
-  return value.replace(/\/+$/, '');
+  return value.trim().replace(/\/+$/, '');
+}
+
+function normalizeApiBaseUrl(value: string): string {
+  const normalized = trimTrailingSlash(value);
+  if (!/^https?:\/\/[^\s/]+/i.test(normalized)) {
+    throw new Error('VITE_API_BASE_URL must be an absolute http(s) URL including /api.');
+  }
+  return normalized;
 }
 
 function digitsOnly(value: string): string {
   return value.replace(/\D/g, '');
 }
 
-const whatsappDigits = digitsOnly(import.meta.env.VITE_WHATSAPP_NUMBER || '919876543210');
+const whatsappDigits = digitsOnly(import.meta.env.VITE_WHATSAPP_NUMBER || '919985109111');
 
 export const env = {
-  apiBaseUrl: trimTrailingSlash(import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'),
+  apiBaseUrl: normalizeApiBaseUrl(
+    import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : ''),
+  ),
   googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim(),
   razorpayKeyId: (import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim(),
   brandName: (import.meta.env.VITE_BRAND_NAME || 'Brundavan Fashions').trim(),
-  whatsappNumber: whatsappDigits || '919876543210',
-  storePhone: (import.meta.env.VITE_STORE_PHONE || '+919876543210').trim(),
+  whatsappNumber: whatsappDigits || '919985109111',
+  storePhone: (import.meta.env.VITE_STORE_PHONE || '+91 9985109111').trim(),
   storeEmail: (import.meta.env.VITE_STORE_EMAIL || 'hello@brundavanfashions.in').trim(),
   storeAddress: (
     import.meta.env.VITE_STORE_ADDRESS ||
-    'Chowrastha, Hanamkonda, Warangal, Telangana 506001'
+    'Chowrastha, Warangal & Hanamkonda, Telangana'
   ).trim(),
 };
 
