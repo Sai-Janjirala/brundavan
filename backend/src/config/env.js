@@ -39,13 +39,42 @@ function toNumber(name, fallback, { min = -Infinity, max = Infinity, integer = f
 const nodeEnv = (process.env.NODE_ENV || 'development').trim().toLowerCase();
 const isProd = nodeEnv === 'production';
 
-const corsOrigins = (process.env.CORS_ORIGINS || (isProd ? '' : 'http://localhost:5173'))
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+function parseCorsOrigin(raw) {
+  const trimmed = String(raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  let url;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new ConfigError(
+      `Invalid CORS origin "${raw}". Use absolute http(s) origins separated by commas.`,
+    );
+  }
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname && url.pathname !== '/')
+  ) {
+    throw new ConfigError(
+      `Invalid CORS origin "${raw}". Use only scheme + host[:port], separated by commas, with no path.`,
+    );
+  }
+  return url.origin;
+}
+
+const rawCorsOrigins =
+  process.env.CORS_ORIGINS ||
+  process.env.CORS_ORIGIN ||
+  (isProd ? '' : 'http://localhost:5173');
+const corsOrigins = rawCorsOrigins.split(',').map(parseCorsOrigin).filter(Boolean);
 
 if (isProd && corsOrigins.length === 0) {
-  throw new ConfigError('CORS_ORIGINS must contain at least one allowed origin in production');
+  throw new ConfigError(
+    'CORS_ORIGINS (or CORS_ORIGIN) must contain at least one allowed origin in production',
+  );
 }
 if (corsOrigins.length === 0) {
   corsOrigins.push('http://localhost:5173');
@@ -110,13 +139,16 @@ if (imageStorage === 'cloudinary') {
 }
 
 const otpProvider = (process.env.OTP_PROVIDER || 'mock').trim().toLowerCase();
-if (!['mock', 'msg91', 'twilio'].includes(otpProvider)) {
-  throw new ConfigError('OTP_PROVIDER must be one of: mock, msg91, twilio');
+if (!['mock', 'msg91', 'twilio', 'none'].includes(otpProvider)) {
+  throw new ConfigError('OTP_PROVIDER must be one of: mock, msg91, twilio, none');
 }
 
+const otpEnabled = otpProvider !== 'none';
 const otpDevMode = toBool('DEV_MOCK_OTP', !isProd);
 if (isProd && otpProvider === 'mock') {
-  throw new ConfigError("OTP_PROVIDER cannot be 'mock' in production; configure msg91 or twilio");
+  throw new ConfigError(
+    "OTP_PROVIDER cannot be 'mock' in production; configure msg91, twilio, or set OTP_PROVIDER=none to disable phone OTP",
+  );
 }
 if (isProd && otpDevMode) {
   throw new ConfigError('DEV_MOCK_OTP must be false in production');
@@ -191,6 +223,9 @@ if (nimbusPostWebhookSecret && PLACEHOLDER_PATTERN.test(nimbusPostWebhookSecret)
     'NIMBUSPOST_WEBHOOK_SECRET is still a placeholder value. Set the real webhook secret in backend/.env.',
   );
 }
+if (isProd && !nimbusPostWebhookSecret) {
+  throw new ConfigError('NIMBUSPOST_WEBHOOK_SECRET is required in production');
+}
 
 const config = {
   nodeEnv,
@@ -245,6 +280,7 @@ const config = {
   cloudinary,
   otp: {
     provider: otpProvider,
+    enabled: otpEnabled,
     devMode: otpDevMode,
     ttlMinutes: toNumber('OTP_TTL_MINUTES', 5, { min: 1, max: 30, integer: true }),
     length: toNumber('OTP_LENGTH', 6, { min: 4, max: 8, integer: true }),

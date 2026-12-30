@@ -11,7 +11,6 @@ import { escapeRegex } from '../utils/escapeRegex.js';
 import { round2 } from '../utils/money.js';
 import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
 import { slugify } from '../utils/slug.js';
-import { deleteImage } from './storage.service.js';
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 
@@ -519,14 +518,9 @@ export async function updateProduct(id, payload) {
   if (payload.saleStart !== undefined) product.saleStart = payload.saleStart || null;
   if (payload.saleEnd !== undefined) product.saleEnd = payload.saleEnd || null;
 
-  let removedPublicIds = [];
   if (Array.isArray(payload.images)) {
-    const nextImages = normalizeImages(payload.images);
-    const nextPublicIds = new Set(nextImages.map((image) => image.publicId).filter(Boolean));
-    removedPublicIds = (product.images || [])
-      .map((image) => image.publicId)
-      .filter((publicId) => publicId && !nextPublicIds.has(publicId));
-    product.images = nextImages;
+    // Keep replaced/removed media in Cloudinary; never destroy client media on edit.
+    product.images = normalizeImages(payload.images);
   }
 
   try {
@@ -545,26 +539,15 @@ export async function updateProduct(id, payload) {
     throw error;
   }
 
-  if (removedPublicIds.length > 0) {
-    await Promise.all(removedPublicIds.map((publicId) => deleteImage(publicId).catch(() => false)));
-  }
-
   await product.populate('category', 'name slug');
   return serializeProduct(product);
 }
 
 export async function deleteProduct(id) {
-  const product = await Product.findById(id).select('images');
-  if (!product) throw ApiError.notFound('Product not found.');
-
-  const publicIds = (product.images || [])
-    .map((image) => image.publicId)
-    .filter(Boolean);
-  await product.deleteOne();
-
-  if (publicIds.length > 0) {
-    await Promise.all(publicIds.map((publicId) => deleteImage(publicId).catch(() => false)));
-  }
-
-  return { id: String(product._id) };
+  // Soft-hide only: keep the Atlas document, order references, and Cloudinary
+  // media intact. Uses updateOne without validators so old client documents
+  // missing newer fields can always be hidden safely.
+  const result = await Product.updateOne({ _id: id }, { $set: { isActive: false } });
+  if (result.matchedCount === 0) throw ApiError.notFound('Product not found.');
+  return { id: String(id) };
 }

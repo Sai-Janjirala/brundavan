@@ -63,7 +63,8 @@ services:
         value: "5"
       - key: NIMBUSPOST_TRACKING_CACHE_MINUTES
         value: "5"
-      # Optional: shared secret for POST /api/shipping/webhook/nimbuspost
+      # Signing secret for POST /api/shipping/webhook/nimbuspost
+      # (sent by NimbusPost as x-nimbuspost-signature). Required in production.
       - key: NIMBUSPOST_WEBHOOK_SECRET
         sync: false
       - key: GOOGLE_CLIENT_ID
@@ -80,16 +81,13 @@ services:
         value: brundavan
       - key: MAX_UPLOAD_SIZE_MB
         value: "5"
+      # Phone OTP is optional. 'none' keeps email/password + Google sign-in working
+      # without SMS credentials. To enable phone OTP later, set OTP_PROVIDER to
+      # 'msg91' (or 'twilio') and add the provider keys in the Render dashboard.
       - key: OTP_PROVIDER
-        value: msg91
+        value: none
       - key: DEV_MOCK_OTP
         value: "false"
-      - key: MSG91_AUTH_KEY
-        sync: false
-      - key: MSG91_TEMPLATE_ID
-        sync: false
-      - key: MSG91_SENDER_ID
-        value: BRNDVN
       - key: ADMIN_NAME
         value: Brundavan Admin
       - key: ADMIN_EMAIL

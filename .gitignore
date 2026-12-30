@@ -19,6 +19,10 @@ dist-ssr
 !.env.example
 !*.env.example
 
+# Database backups / exports (never commit client data)
+backups/
+backend/backups/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

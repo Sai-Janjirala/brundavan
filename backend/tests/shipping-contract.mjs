@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -838,6 +839,57 @@ try {
   });
   assert.equal(invalidWeight.status, 422, JSON.stringify(invalidWeight.body));
   console.log('PASS shipment route enforces admin access and parcel validation');
+
+  const productionEnv = {
+    ...process.env,
+    NODE_ENV: 'production',
+    MONGODB_URI: 'mongodb://127.0.0.1:27017/brundavan',
+    JWT_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef',
+    RAZORPAY_KEY_ID: 'rzp_test_dummy',
+    RAZORPAY_KEY_SECRET: 'dummy-razorpay-secret',
+    RAZORPAY_WEBHOOK_SECRET: 'dummy-razorpay-webhook-secret',
+    IMAGE_STORAGE: 'cloudinary',
+    CLOUDINARY_CLOUD_NAME: 'dummy',
+    CLOUDINARY_API_KEY: 'dummy',
+    CLOUDINARY_API_SECRET: 'dummy-cloudinary-secret',
+    OTP_PROVIDER: 'msg91',
+    DEV_MOCK_OTP: 'false',
+    MSG91_AUTH_KEY: 'dummy',
+    MSG91_TEMPLATE_ID: 'dummy',
+    NIMBUSPOST_API_KEY: 'dummy-nimbus-key',
+    NIMBUSPOST_API_SECRET: 'dummy-nimbus-secret',
+    NIMBUSPOST_WAREHOUSE_NAME: 'brundavan fashions',
+    NIMBUSPOST_WEBHOOK_SECRET: '',
+    CORS_ORIGINS: '',
+    CORS_ORIGIN: 'https://brundavanfashions.in/',
+  };
+  const missingShippingSecret = spawnSync(
+    process.execPath,
+    ['-e', "import('./src/config/env.js')"],
+    { cwd: backendDir, env: productionEnv, encoding: 'utf8' },
+  );
+  assert.notEqual(missingShippingSecret.status, 0);
+  assert.ok(
+    `${missingShippingSecret.stdout}\n${missingShippingSecret.stderr}`.includes(
+      'NIMBUSPOST_WEBHOOK_SECRET is required in production',
+    ),
+  );
+  productionEnv.NIMBUSPOST_WEBHOOK_SECRET = 'prod-webhook-secret';
+  const productionConfig = spawnSync(
+    process.execPath,
+    [
+      '-e',
+      "import('./src/config/env.js').then(({ default: c }) => console.log(JSON.stringify({ cors: c.corsOrigins, cache: c.nimbuspost.trackingCacheMinutes, webhook: Boolean(c.nimbuspost.webhookSecret) })))",
+    ],
+    { cwd: backendDir, env: productionEnv, encoding: 'utf8' },
+  );
+  assert.equal(productionConfig.status, 0, productionConfig.stderr);
+  assert.deepEqual(JSON.parse(productionConfig.stdout.trim()), {
+    cors: ['https://brundavanfashions.in'],
+    cache: 5,
+    webhook: true,
+  });
+  console.log('PASS production config requires NimbusPost webhook secret and accepts CORS_ORIGIN alias');
 } finally {
   globalThis.fetch = originalFetch;
   if (server) {

@@ -24,9 +24,9 @@ async function check(name, fn) {
   }
 }
 
-function runSeed(extraEnv) {
+function runSeed(extraEnv, args = []) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['src/seed/seed.js'], {
+    const child = spawn(process.execPath, ['src/seed/seed.js', ...args], {
       cwd: backendDir,
       env: {
         ...process.env,
@@ -1168,26 +1168,74 @@ try {
     assert.equal(p1.body.data.product.stock, 8, 'Razorpay orders must not deduct stock before payment');
   });
 
+  await check('seed script refuses without --confirm-seed and in production', async () => {
+    const baseEnv = {
+      MONGODB_URI: uri,
+      MONGODB_DB_NAME: 'brundavan_seed_guard',
+      SEED_DEMO_DATA: 'true',
+      JWT_SECRET: 'seed-test-secret-that-is-definitely-long-enough-123456',
+    };
+
+    const refused = await runSeed(baseEnv);
+    assert.notEqual(refused.code, 0, 'seed must fail without --confirm-seed');
+    assert.match(refused.stderr + refused.stdout, /--confirm-seed/);
+
+    const refusedProd = await runSeed({ ...baseEnv, NODE_ENV: 'production' }, ['--confirm-seed']);
+    assert.notEqual(refusedProd.code, 0, 'seed must fail when NODE_ENV=production');
+    assert.match(refusedProd.stderr + refusedProd.stdout, /production/i);
+  });
+
+  await check('legacy product documents can toggle visibility safely', async () => {
+    const legacyInsert = await Product.collection.insertOne({
+      name: 'Legacy Client Saree',
+      slug: 'legacy-client-saree',
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const legacyId = String(legacyInsert.insertedId);
+
+    const hide = await api(`/api/admin/products/${legacyId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { isActive: false },
+    });
+    assert.equal(hide.status, 200, JSON.stringify(hide.body));
+    assert.equal(hide.body.data.product.isActive, false);
+
+    const publicHidden = await api('/api/products/legacy-client-saree');
+    assert.equal(publicHidden.status, 404, JSON.stringify(publicHidden.body));
+
+    const show = await api(`/api/admin/products/${legacyId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { isActive: true },
+    });
+    assert.equal(show.status, 200, JSON.stringify(show.body));
+    assert.equal(show.body.data.product.isActive, true);
+
+    const publicVisible = await api('/api/products/legacy-client-saree');
+    assert.equal(publicVisible.status, 200, JSON.stringify(publicVisible.body));
+    assert.equal(publicVisible.body.data.product.id, legacyId);
+  });
+
   await check('seed script creates admin, categories and demo products idempotently', async () => {
-    const first = await runSeed({
+    const seedEnv = {
       MONGODB_URI: uri,
       MONGODB_DB_NAME: 'brundavan_seed_e2e',
       SEED_DEMO_DATA: 'true',
       JWT_SECRET: 'seed-test-secret-that-is-definitely-long-enough-123456',
-    });
+    };
+
+    const first = await runSeed(seedEnv, ['--confirm-seed']);
     assert.equal(first.code, 0, first.stderr || first.stdout);
     assert.ok(first.stdout.includes('Admin created'), first.stdout);
     assert.ok(first.stdout.includes('5 created'), first.stdout);
     assert.ok(first.stdout.includes('6 created'), first.stdout);
 
-    const second = await runSeed({
-      MONGODB_URI: uri,
-      MONGODB_DB_NAME: 'brundavan_seed_e2e',
-      SEED_DEMO_DATA: 'true',
-      JWT_SECRET: 'seed-test-secret-that-is-definitely-long-enough-123456',
-    });
+    const second = await runSeed(seedEnv, ['--confirm-seed']);
     assert.equal(second.code, 0, second.stderr || second.stdout);
-    assert.ok(second.stdout.includes('Admin updated'), second.stdout);
+    assert.ok(second.stdout.includes('Admin skipped (already exists)'), second.stdout);
     assert.ok(second.stdout.includes('skipped (categories already exist)'), second.stdout);
     assert.ok(second.stdout.includes('Demo products: skipped (products already exist)'), second.stdout);
   });

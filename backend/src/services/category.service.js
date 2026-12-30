@@ -5,7 +5,6 @@ import Product from '../models/Product.js';
 import ApiError from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { slugify } from '../utils/slug.js';
-import { deleteImage } from './storage.service.js';
 
 function serializeCategory(category, counts = {}) {
   const raw = typeof category.toJSON === 'function' ? category.toJSON() : { ...category };
@@ -140,9 +139,6 @@ export async function updateCategory(id, payload) {
   const category = await Category.findById(id);
   if (!category) throw ApiError.notFound('Category not found.');
 
-  const oldPublicId = category.image?.publicId || '';
-  let removeOldImage = false;
-
   if (payload.name !== undefined) {
     const name = String(payload.name).trim().replace(/\s+/g, ' ');
     if (name !== category.name) {
@@ -159,13 +155,8 @@ export async function updateCategory(id, payload) {
 
   if (payload.image !== undefined) {
     const image = payload.image === null ? null : normalizeImage(payload.image);
-    if (image) {
-      if (oldPublicId && oldPublicId !== image.publicId) removeOldImage = true;
-      category.image = image;
-    } else {
-      category.image = { url: '', publicId: '' };
-      removeOldImage = Boolean(oldPublicId);
-    }
+    // Never destroy replaced Cloudinary media; just update the document reference.
+    category.image = image || { url: '', publicId: '' };
   }
 
   try {
@@ -183,14 +174,6 @@ export async function updateCategory(id, payload) {
     throw error;
   }
 
-  if (removeOldImage && oldPublicId) {
-    try {
-      await deleteImage(oldPublicId);
-    } catch {
-      // Old image cleanup is best-effort and never blocks the category update.
-    }
-  }
-
   const counts = await getCategoryCounts(category._id);
   return serializeCategory(category, counts);
 }
@@ -199,21 +182,17 @@ export async function deleteCategory(id) {
   const category = await Category.findById(id);
   if (!category) throw ApiError.notFound('Category not found.');
 
-  const productCount = await Product.countDocuments({ category: category._id });
-  if (productCount > 0) {
+  const activeProductCount = await Product.countDocuments({
+    category: category._id,
+    isActive: true,
+  });
+  if (activeProductCount > 0) {
     throw ApiError.conflict(
-      `This category still has ${productCount} product(s). Move or delete those products before removing the category.`,
+      `This category still has ${activeProductCount} active product(s). Hide or move those products before removing the category.`,
     );
   }
 
-  const publicId = category.image?.publicId || '';
-  await category.deleteOne();
-  if (publicId) {
-    try {
-      await deleteImage(publicId);
-    } catch {
-      // Image cleanup is best-effort.
-    }
-  }
+  // Soft-hide only: keep the category document and its Cloudinary media.
+  await Category.updateOne({ _id: category._id }, { $set: { isActive: false } });
   return { id: String(category._id) };
 }

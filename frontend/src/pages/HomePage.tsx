@@ -121,6 +121,11 @@ export function HomePage() {
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Warangal&apos;s beloved saree boutique
             </p>
+            <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-plum-800 via-plum-700 to-rani-600 px-4 py-2 text-sm font-bold text-gold-200 shadow-md ring-1 ring-gold-400/60 sm:text-base">
+              <span style={{ fontFamily: 'var(--font-telugu)' }}>
+                అందం మీది — ఫ్యాషన్ మాది
+              </span>
+            </div>
             <h1 className="mt-4 font-display text-4xl leading-[1.08] font-bold text-plum-950 sm:text-5xl lg:text-6xl">
               Drape yourself in{' '}
               <span className="relative inline-block text-plum-700">
@@ -131,7 +136,13 @@ export function HomePage() {
                 />
               </span>
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-plum-600 sm:text-lg">
+            <p
+              className="mt-4 text-base font-bold text-rani-600 sm:text-lg"
+              style={{ fontFamily: 'var(--font-telugu)' }}
+            >
+              పట్టు చీరల అందం... ప్రతి పండుగకు బృందావనం!
+            </p>
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-plum-600 sm:text-lg">
               From lustrous Kanjeevaram silks to breezy handloom cottons — each saree at Brundavan
               Fashions is handpicked for its weave, colour and craft, then delivered straight to
               your doorstep.
@@ -163,56 +174,34 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-md">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-[2.5rem] border-[6px] border-white bg-gradient-to-br from-plum-800 via-plum-700 to-rani-500 shadow-2xl shadow-plum-900/30">
-              <div
-                className="absolute inset-0 opacity-25"
-                style={{
-                  backgroundImage:
-                    'repeating-linear-gradient(135deg, rgba(243,198,79,0.9) 0px, rgba(243,198,79,0.9) 2px, transparent 2px, transparent 22px)',
-                }}
-                aria-hidden="true"
+          <div className="relative mx-auto w-full max-w-xl">
+            <div className="overflow-hidden rounded-3xl border-[5px] border-white bg-white shadow-2xl shadow-plum-900/25 ring-1 ring-gold-400/50">
+              <img
+                src="/images/banner.jpg"
+                alt="Brundavan Fashions — Chowrastha Warangal & Hanamkonda"
+                className="h-auto w-full object-cover"
               />
-              <div
-                className="absolute -top-16 -right-10 h-56 w-56 rounded-full bg-gold-300/25 blur-2xl"
-                aria-hidden="true"
-              />
-              <div
-                className="absolute inset-3 rounded-[2rem] border border-gold-300/50"
-                aria-hidden="true"
-              />
-              <div className="absolute inset-x-0 bottom-0 p-7 sm:p-8">
-                <p className="text-[11px] font-bold tracking-[0.22em] text-gold-300 uppercase">
-                  Signature collection
-                </p>
-                <p className="mt-2 font-display text-3xl leading-tight font-bold text-cream-50">
-                  Woven with tradition,
-                  <br />
-                  draped with grace.
-                </p>
-                <p className="mt-3 max-w-xs text-sm text-cream-100/80">
-                  Handpicked sarees from the looms of Telangana and across India.
-                </p>
-              </div>
             </div>
 
-            <div className="absolute -top-4 -left-3 hidden items-center gap-2.5 rounded-2xl bg-white/95 px-4 py-3 shadow-lg ring-1 ring-plum-900/10 backdrop-blur sm:flex">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-plum-100 text-plum-700">
-                <Truck className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-xs font-bold text-plum-950">Free shipping</p>
-                <p className="text-[11px] text-plum-500">On orders above ₹1,999</p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+              <div className="flex items-center gap-2 rounded-2xl bg-white/95 px-3.5 py-2 shadow-sm ring-1 ring-plum-900/10">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-plum-100 text-plum-700">
+                  <Truck className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-plum-950">Free shipping</p>
+                  <p className="text-[11px] text-plum-500">On orders above ₹1,999</p>
+                </div>
               </div>
-            </div>
 
-            <div className="absolute -right-3 -bottom-5 hidden items-center gap-2.5 rounded-2xl bg-white/95 px-4 py-3 shadow-lg ring-1 ring-plum-900/10 backdrop-blur sm:flex">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gold-100 text-gold-700">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-xs font-bold text-plum-950">Handpicked with care</p>
-                <p className="text-[11px] text-plum-500">Authentic weaves, fair prices</p>
+              <div className="flex items-center gap-2 rounded-2xl bg-white/95 px-3.5 py-2 shadow-sm ring-1 ring-plum-900/10">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gold-100 text-gold-700">
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-plum-950">Warangal &amp; Hanamkonda</p>
+                  <p className="text-[11px] text-plum-500">Authentic weaves, fair prices</p>
+                </div>
               </div>
             </div>
           </div>
@@ -311,7 +300,30 @@ export function HomePage() {
           </section>
         ) : null}
 
-        {!error ? (
+        {!error && !loading && featured.length === 0 && newest.length === 0 ? (
+          <section className="mt-12 rounded-3xl border border-plum-900/10 bg-white px-6 py-12 text-center shadow-sm">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-plum-50 text-plum-700">
+              <Sparkles className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 font-display text-2xl font-bold text-plum-950 sm:text-3xl">
+              Fresh Collection Arriving Soon
+            </h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-plum-600">
+              Our store team is uploading the latest handpicked sarees, maggam works, and
+              designer blouses. Visit our Warangal or Hanamkonda showrooms or message us on
+              WhatsApp for live stock.
+            </p>
+            <a
+              href={whatsappUrl('Hello Brundavan Fashions! Please share your latest saree collection.')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-gold mt-6 inline-flex"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Enquire on WhatsApp
+            </a>
+          </section>
+        ) : !error ? (
           <>
             <ProductSection
               eyebrow="Handpicked favourites"
@@ -331,28 +343,42 @@ export function HomePage() {
       </div>
 
       <section className="mt-16 bg-plum-950 py-14 text-cream-100">
-        <div className="container-page grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="container-page grid items-center gap-10 lg:grid-cols-[0.95fr_1.05fr]">
+          <div className="overflow-hidden rounded-3xl border-[4px] border-gold-400/60 bg-white/5 shadow-2xl">
+            <img
+              src="/images/founders.jpg"
+              alt="Founders of Brundavan Fashions — Warangal & Hanamkonda"
+              loading="lazy"
+              className="aspect-[4/3] w-full object-cover object-top"
+            />
+          </div>
+
           <div>
             <p className="text-[11px] font-bold tracking-[0.2em] text-gold-300 uppercase">
               Our story
             </p>
-            <h2 className="mt-2 font-display text-3xl leading-tight font-bold text-cream-50 sm:text-4xl">
-              A little loom, a lot of love — straight from Hanamkonda
+            <p
+              className="mt-2 inline-block rounded-xl bg-white/10 px-4 py-2 text-base font-bold text-gold-300 ring-1 ring-gold-400/40 sm:text-lg"
+              style={{ fontFamily: 'var(--font-telugu)' }}
+            >
+              కట్టుకున్న ప్రతి చీరలో... తెలుగు సంప్రదాయపు సొగసు!
+            </p>
+            <h2 className="mt-3 font-display text-3xl leading-tight font-bold text-cream-50 sm:text-4xl">
+              A little loom, a lot of love — straight from Warangal &amp; Hanamkonda
             </h2>
+            <p
+              className="mt-2 text-sm font-semibold text-gold-200/90"
+              style={{ fontFamily: 'var(--font-telugu)' }}
+            >
+              సంస్కృతికి, సంప్రదాయానికి ప్రతిరూపం — మన బృందావన్ ఫ్యాషన్స్
+            </p>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-cream-200/80 sm:text-base">
-              Tucked away in the bustling lanes of Chowrastha, Brundavan Fashions began as a small
-              family boutique with a simple belief: every woman deserves a saree that feels as
-              special as the moments she wears it for. Today we bring that same warmth online.
+              At Chowrastha in both Warangal and Hanamkonda, Brundavan Fashions began as a family
+              boutique with a simple belief: every woman deserves a saree that feels as special as
+              the moments she wears it for. Today we bring that same warmth online.
             </p>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-cream-200/80 sm:text-base">
-              Every piece in our collection is chosen by hand for its weave, fall and finish — from
-              festive silks to everyday cottons — so you can shop with confidence, whether
-              you&apos;re in Warangal or anywhere in India.
-            </p>
-          </div>
 
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur">
-            <ul className="space-y-4 text-sm">
+            <ul className="mt-6 space-y-3 text-sm">
               <li className="flex gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-400/15 text-gold-300">
                   <HandHeart className="h-4 w-4" aria-hidden="true" />
@@ -360,7 +386,7 @@ export function HomePage() {
                 <div>
                   <p className="font-bold text-cream-50">Chosen by hand</p>
                   <p className="mt-0.5 text-cream-200/75">
-                    Each saree is personally selected for quality and craftsmanship.
+                    Each saree is personally selected for quality, colour and craftsmanship.
                   </p>
                 </div>
               </li>
@@ -371,31 +397,26 @@ export function HomePage() {
                 <div>
                   <p className="font-bold text-cream-50">Honest prices</p>
                   <p className="mt-0.5 text-cream-200/75">
-                    Transparent pricing with clear discounts and no surprises.
-                  </p>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-400/15 text-gold-300">
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-bold text-cream-50">Personal help, anytime</p>
-                  <p className="mt-0.5 text-cream-200/75">
-                    Have a question about a weave or your order? Message us on WhatsApp.
+                    Transparent wholesale-friendly pricing with clear offers and no surprises.
                   </p>
                 </div>
               </li>
             </ul>
-            <a
-              href={whatsappUrl('Hello Brundavan Fashions! I would like to know more about your collection.')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-gold mt-6 w-full"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Chat with us on WhatsApp
-            </a>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a
+                href={whatsappUrl('Hello Brundavan Fashions! I would like to know more about your collection.')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-gold"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Chat with us on WhatsApp
+              </a>
+              <Link to="/shop" className="btn-outline border-white/25 text-cream-50 hover:bg-white/10">
+                Browse Collection
+              </Link>
+            </div>
           </div>
         </div>
       </section>

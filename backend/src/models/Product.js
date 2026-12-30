@@ -46,7 +46,7 @@ const colorSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, 'Color name is required'],
+      default: '',
       trim: true,
       maxlength: [40, 'Color name cannot exceed 40 characters'],
     },
@@ -98,18 +98,16 @@ const productSchema = new mongoose.Schema(
     },
     description: {
       type: String,
-      required: [true, 'Product description is required'],
+      default: '',
       trim: true,
       maxlength: [5000, 'Description cannot exceed 5000 characters'],
     },
     category: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Category',
-      required: [true, 'Category is required'],
     },
     sku: {
       type: String,
-      required: true,
       unique: true,
       uppercase: true,
       trim: true,
@@ -117,13 +115,13 @@ const productSchema = new mongoose.Schema(
     },
     mrp: {
       type: Number,
-      required: [true, 'MRP is required'],
+      default: 0,
       min: [0, 'MRP cannot be negative'],
       set: moneySetter,
     },
     sellingPrice: {
       type: Number,
-      required: [true, 'Selling price is required'],
+      default: 0,
       min: [0, 'Selling price cannot be negative'],
       set: moneySetter,
     },
@@ -147,13 +145,13 @@ const productSchema = new mongoose.Schema(
     },
     fabric: {
       type: String,
-      required: [true, 'Fabric is required'],
+      default: '',
       trim: true,
       maxlength: [60, 'Fabric cannot exceed 60 characters'],
     },
     color: {
       type: colorSchema,
-      required: [true, 'Color is required'],
+      default: () => ({ name: '', hex: '' }),
     },
     blousePiece: {
       type: blousePieceSchema,
@@ -179,21 +177,14 @@ const productSchema = new mongoose.Schema(
     },
     images: {
       type: [imageSchema],
-      required: [true, 'At least one product image is required'],
-      validate: [
-        {
-          validator: (images) => Array.isArray(images) && images.length >= 1,
-          message: 'At least one product image is required',
-        },
-        {
-          validator: (images) => Array.isArray(images) && images.length <= PRODUCT_IMAGE_LIMIT,
-          message: `A product can have at most ${PRODUCT_IMAGE_LIMIT} images`,
-        },
-      ],
+      default: () => [],
+      validate: {
+        validator: (images) => Array.isArray(images) && images.length <= PRODUCT_IMAGE_LIMIT,
+        message: `A product can have at most ${PRODUCT_IMAGE_LIMIT} images`,
+      },
     },
     stock: {
       type: Number,
-      required: [true, 'Stock is required'],
       default: 0,
       min: [0, 'Stock cannot be negative'],
       validate: {
@@ -296,6 +287,20 @@ productSchema.virtual('coverImageUrl').get(function coverImageUrl() {
 });
 
 productSchema.pre('validate', function normalizeProduct() {
+  // Backfill safe defaults for older client documents so editing/toggling
+  // visibility never fails validation because a newer optional field is absent.
+  if (this.description == null) this.description = '';
+  if (this.fabric == null) this.fabric = '';
+  if (!this.color || typeof this.color !== 'object') this.color = { name: '', hex: '' };
+  if (this.color.name == null) this.color.name = '';
+  if (this.color.hex == null) this.color.hex = '';
+  if (this.mrp == null) this.mrp = 0;
+  if (this.sellingPrice == null) this.sellingPrice = 0;
+  if (this.stock == null) this.stock = 0;
+  if (this.lowStockThreshold == null) this.lowStockThreshold = 5;
+  if (this.soldCount == null) this.soldCount = 0;
+  if (!Array.isArray(this.images)) this.images = [];
+
   if (!this.slug && this.name) {
     const base = slugify(this.name);
     this.slug = base || `product-${crypto.randomBytes(3).toString('hex')}`;

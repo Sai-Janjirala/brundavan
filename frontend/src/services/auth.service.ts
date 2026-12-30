@@ -19,6 +19,10 @@ function withoutEmpty<T extends Record<string, unknown>>(input: T): Partial<T> {
 }
 
 export const authService = {
+  getConfig(): Promise<{ otpEnabled: boolean; otpProvider: string }> {
+    return apiRequest<{ otpEnabled: boolean; otpProvider: string }>('/auth/config');
+  },
+
   register(input: RegisterInput): Promise<AuthPayload> {
     return apiRequest<AuthPayload>('/auth/register', {
       method: 'POST',
