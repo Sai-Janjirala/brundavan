@@ -1,5 +1,5 @@
-import config from '../config/env.js';
 import User from '../models/User.js';
+import { applyAdminEmailRole, isAdminEmail } from '../utils/admin.js';
 import ApiError from '../utils/ApiError.js';
 import { normalizePhone } from '../utils/phone.js';
 import { signAuthToken } from '../utils/token.js';
@@ -8,17 +8,6 @@ import { verifyOtp } from './otp.service.js';
 import { serializeUser } from './user.service.js';
 
 const DEFAULT_OTP_NAME = 'Brundavan Customer';
-
-function isAdminEmail(email) {
-  const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  return Boolean(normalized) && config.adminEmails.includes(normalized);
-}
-
-function applyAdminEmailRole(user, email = user?.email) {
-  if (!user || user.role === 'admin' || !isAdminEmail(email)) return false;
-  user.role = 'admin';
-  return true;
-}
 
 function authResult(user) {
   return {

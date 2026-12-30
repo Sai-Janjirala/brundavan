@@ -212,10 +212,16 @@ const nimbusPostPreferredCouriers = parseCourierList(
   process.env.NIMBUSPOST_PREFERRED_COURIERS || '',
 );
 
-const adminEmails = (process.env.ADMIN_EMAILS || '')
-  .split(',')
-  .map((email) => email.trim().toLowerCase())
-  .filter(Boolean);
+const primaryAdminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+const adminEmails = Array.from(
+  new Set([
+    ...(process.env.ADMIN_EMAILS || '')
+      .split(',')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean),
+    ...(primaryAdminEmail ? [primaryAdminEmail] : []),
+  ]),
+);
 
 const nimbusPostWebhookSecret = (process.env.NIMBUSPOST_WEBHOOK_SECRET || '').trim();
 if (nimbusPostWebhookSecret && PLACEHOLDER_PATTERN.test(nimbusPostWebhookSecret)) {

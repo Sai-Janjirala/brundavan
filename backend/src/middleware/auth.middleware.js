@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 import User from '../models/User.js';
+import { applyAdminEmailRole } from '../utils/admin.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { extractToken } from '../utils/cookie.js';
@@ -26,6 +27,9 @@ export const protect = asyncHandler(async (req, _res, next) => {
   }
   if (!user.isActive) {
     throw ApiError.forbidden('Your account has been deactivated. Please contact support.');
+  }
+  if (applyAdminEmailRole(user)) {
+    await user.save({ validateBeforeSave: false });
   }
 
   req.user = user;

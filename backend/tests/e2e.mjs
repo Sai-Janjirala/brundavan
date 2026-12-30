@@ -75,13 +75,15 @@ try {
   process.env.MAX_QTY_PER_ITEM = '10';
   process.env.ADMIN_EMAIL = 'seedadmin@test.local';
   process.env.ADMIN_EMAILS =
-    ' Promoted.Admin@Test.Local , otp.admin@test.local , login.admin@test.local ';
+    ' Promoted.Admin@Test.Local , otp.admin@test.local , login.admin@test.local , session.admin@test.local ';
   process.env.ADMIN_PHONE = '9000000001';
   process.env.ADMIN_PASSWORD = 'SeedAdmin@123';
   process.env.ADMIN_NAME = 'Seed Admin';
 
   const { default: app } = await import(`${root}/app.js`);
+  const { default: config } = await import(`${root}/config/env.js`);
   const { connectDB } = await import(`${root}/config/db.js`);
+  const { signAuthToken } = await import(`${root}/utils/token.js`);
   const { default: User } = await import(`${root}/models/User.js`);
   const { default: Product } = await import(`${root}/models/Product.js`);
   const { default: Order } = await import(`${root}/models/Order.js`);
@@ -206,6 +208,27 @@ try {
     assert.equal(spoofed.status, 201, JSON.stringify(spoofed.body));
     assert.equal(spoofed.body.data.user.role, 'customer', 'client-supplied role must be ignored');
     await User.deleteOne({ email: 'role.spoof@test.local' });
+  });
+
+  await check('ADMIN_EMAIL is always included and existing sessions promote on /auth/me', async () => {
+    assert.ok(config.adminEmails.includes('seedadmin@test.local'));
+
+    const sessionAdmin = await User.create({
+      name: 'Session Admin',
+      email: 'session.admin@test.local',
+      password: 'SessionAdmin@123',
+      role: 'customer',
+    });
+    const token = signAuthToken(sessionAdmin);
+    const me = await api('/api/auth/me', { token });
+    assert.equal(me.status, 200, JSON.stringify(me.body));
+    assert.equal(me.body.data.user.role, 'admin');
+
+    const persisted = await User.findById(sessionAdmin._id);
+    assert.equal(persisted.role, 'admin');
+
+    const stats = await api('/api/admin/stats', { token });
+    assert.equal(stats.status, 200);
   });
 
   await check('ADMIN_EMAILS promotes an existing customer to admin on verified password login', async () => {
