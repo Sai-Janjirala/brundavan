@@ -95,7 +95,7 @@ npm run seed -- --confirm-seed
 npm run dev
 ```
 
-Seeding is refused by default. It requires the explicit `--confirm-seed` flag, a non-production runtime (`NODE_ENV` not `production`, not Render), and a local MongoDB URI. For an explicit non-production staging database only, additionally set `SEED_ALLOW_REMOTE_DB=true`. Never run seed against production Atlas; manage admin roles with `ADMIN_EMAILS` or `PATCH /api/admin/users/:id/role`.
+Seeding is refused by default. It requires the explicit `--confirm-seed` flag, a non-production runtime (`NODE_ENV` not `production`, not Render), and a local MongoDB URI. For an explicit non-production staging database only, additionally set `SEED_ALLOW_REMOTE_DB=true`. Never run seed against production Atlas; manage admin access with `ADMIN_EMAILS`.
 
 To also create demo products on the first seed:
 
@@ -155,6 +155,7 @@ Full annotations live in [`backend/.env.example`](backend/.env.example). Key var
 | `MONGODB_URI`, `MONGODB_DB_NAME` | Atlas connection string and optional database name override. |
 | `JWT_SECRET` | At least 32 characters. Generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. |
 | `JWT_EXPIRES_IN`, `COOKIE_NAME`, `COOKIE_SAME_SITE`, `COOKIE_SECURE`, `COOKIE_MAX_AGE_DAYS` | Session/cookie settings. Cross-site Cloudflare Pages → Render needs `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`. |
+| `ADMIN_EMAILS` | Comma-separated admin emails, case-insensitive. Explicit `ADMIN_EMAIL` is also included. Registration, login and session refresh promote listed accounts. Unlisted accounts cannot use admin APIs even with a stored admin role. Removing an address blocks access without deleting its stored role. |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD`, `SEED_DEMO_DATA` | Seeding configuration. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Required in production. Test keys work locally. |
 | `RAZORPAY_WEBHOOK_SECRET` | Required in production. Verifies `X-Razorpay-Signature` on `POST /api/payments/webhook`; copy the secret from the Razorpay Dashboard webhook configuration. |
@@ -249,7 +250,7 @@ The repository includes a Render Blueprint at [`render.yaml`](render.yaml) that 
    - Phone OTP is disabled by default in `render.yaml` (`OTP_PROVIDER=none`), so no MSG91 keys are needed. To enable phone OTP later, change `OTP_PROVIDER` to `msg91` and add `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID` (OTP template containing `{{OTP}}`), optionally changing `MSG91_SENDER_ID`.
 4. `render.yaml` already sets `NODE_ENV=production`, `PORT=10000`, `TRUST_PROXY=true`, `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`, `IMAGE_STORAGE=cloudinary`, `OTP_PROVIDER=none`, `DEV_MOCK_OTP=false`, and `CLOUDINARY_FOLDER=brundavan`. To enable phone OTP later, change `OTP_PROVIDER` to `msg91` (or `twilio`) and add the provider keys in Render.
 5. Render generates `JWT_SECRET` automatically; copy it only into secure storage if you need to share sessions across services.
-6. Never run seed against production. `npm start` and Render startup are zero-seed/zero-cleanup; provision admins with `ADMIN_EMAILS` or the admin user role endpoint, and export a read-only product backup (`npm run db:export-products`) before any migration. See [`HANDOVER_DEPLOY_CHECKLIST.md`](HANDOVER_DEPLOY_CHECKLIST.md).
+6. Never run seed against production. `npm start` and Render startup are zero-seed/zero-cleanup; provision admins with `ADMIN_EMAILS`, and export a read-only product backup (`npm run db:export-products`) before any migration. See [`HANDOVER_DEPLOY_CHECKLIST.md`](HANDOVER_DEPLOY_CHECKLIST.md).
 7. Deploy and confirm `https://<service>.onrender.com/api/health` returns `200` with `db: "connected"`.
 8. In the Razorpay Dashboard, add a webhook pointing to `https://<service>.onrender.com/api/payments/webhook`, subscribe to `payment.captured` and `order.paid`, and set the same signing secret as `RAZORPAY_WEBHOOK_SECRET` in Render. Ensure automatic payment capture is enabled in Razorpay (the endpoint handles captured payments, not `payment.authorized`).
 9. In the NimbusPost Dashboard, add a tracking webhook pointing to `https://<service>.onrender.com/api/shipping/webhook/nimbuspost` with the `x-nimbus-signature` header (legacy alias: `x-nimbuspost-signature`) carrying the same signing secret as `NIMBUSPOST_WEBHOOK_SECRET` in Render.
@@ -276,7 +277,7 @@ Render's free plan spins down after inactivity, which adds a cold-start delay on
 ### Go-Live Checklist
 
 - [ ] Atlas production cluster with backups/alerts and least-privilege database user; Render network access configured.
-- [ ] Production admin verified via `ADMIN_EMAILS` or the admin role endpoint (never seed production); default development password never used in production.
+- [ ] Production admin verified via `ADMIN_EMAILS` (never seed production); default development password never used in production.
 - [ ] `JWT_SECRET` at least 32 random characters; production config starts cleanly with `NODE_ENV=production`.
 - [ ] Phone OTP state matches the intended setting: either `OTP_PROVIDER=none` with the OTP button hidden, or a real provider configured with an approved SMS template, `DEV_MOCK_OTP=false`, and OTP send verified on a real Indian mobile number.
 - [ ] Razorpay live keys and webhook secret installed; webhook URL configured for `payment.captured` + `order.paid` and a test delivery succeeds; small live test order completed and verified; refund process agreed for paid cancellations.
@@ -333,4 +334,4 @@ The backend suites use `mongodb-memory-server`, so no external MongoDB is needed
 | Backend fails to start with `RAZORPAY_WEBHOOK_SECRET is required in production` | Add the Razorpay webhook signing secret to the production environment. Locally the endpoint returns `503` until a secret is set. |
 | Backend fails to start with `NIMBUSPOST_WEBHOOK_SECRET is required in production` | Add the NimbusPost tracking webhook signing secret to the production environment (same secret configured in the NimbusPost dashboard). Locally the endpoint returns `503` until a secret is set. |
 | Uploaded image is a placeholder | `IMAGE_STORAGE` is `mock` or Cloudinary credentials are missing; set both env and credentials, then restart. |
-| Admin login rejected | Confirm the account exists and has `role: admin` (via `ADMIN_EMAILS` or the admin role endpoint). Seed is refused in production and is create-only locally, so re-running it never resets an existing password. |
+| Admin login rejected | Check the account email against the deployed `ADMIN_EMAILS` and `ADMIN_EMAIL`, restart the API after changes, then sign in again. Seed is refused in production and is create-only locally, so re-running it never resets an existing password. |
