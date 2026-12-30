@@ -413,7 +413,10 @@ export function HomePage() {
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 Chat with us on WhatsApp
               </a>
-              <Link to="/shop" className="btn-outline border-white/25 text-cream-50 hover:bg-white/10">
+              <Link
+                to="/shop"
+                className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-cream-50 bg-cream-50 px-5 py-2.5 text-sm font-bold text-plum-950 shadow-sm transition hover:border-cream-100 hover:bg-cream-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream-50 active:scale-[0.99]"
+              >
                 Browse Collection
               </Link>
             </div>
