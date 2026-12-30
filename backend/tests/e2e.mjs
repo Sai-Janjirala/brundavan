@@ -55,10 +55,11 @@ try {
   console.log('MongoMemoryReplSet ready:', uri);
   const dbName = 'brundavan_e2e';
   process.env.MONGODB_URI = uri;
-  delete process.env.MONGODB_DB_NAME;
+  process.env.MONGODB_DB_NAME = dbName;
   process.env.NODE_ENV = 'test';
   process.env.JWT_SECRET = 'e2e-test-secret-that-is-definitely-long-enough-123456';
   process.env.CORS_ORIGINS = 'http://localhost:5173';
+  process.env.OTP_PROVIDER = 'mock';
   process.env.DEV_MOCK_OTP = 'true';
   process.env.RATE_LIMIT_MAX = '5000';
   process.env.AUTH_RATE_LIMIT_MAX = '1000';

@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "node --watch src/server.js",
+    "dev:local": "node scripts/dev-local.mjs",
     "start": "node src/server.js",
     "seed": "node src/seed/seed.js",
     "test": "node tests/e2e.mjs && node tests/admin-ui-contract.mjs && node tests/webhook-contract.mjs && node tests/shipping-contract.mjs",

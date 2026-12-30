@@ -104,6 +104,14 @@ SEED_DEMO_DATA=true npm run seed
 $env:SEED_DEMO_DATA="true"; npm run seed
 ```
 
+If MongoDB Atlas is unreachable from your local network (for example, your IP is not whitelisted), you can start an explicit temporary local MongoDB replica set instead. This is local-only and never used by `npm start` or production deployments:
+
+```bash
+npm run dev:local
+```
+
+It starts the temporary replica set, runs the seed (using `SEED_DEMO_DATA` from `backend/.env`), then starts the API on port `5000`. Use `ADMIN_EMAILS` in `backend/.env` to list emails that should receive the `admin` role on registration or login; keep that file uncommitted.
+
 Seeding notes:
 
 - Re-running `npm run seed` updates the existing admin from `ADMIN_NAME`/`ADMIN_EMAIL`/`ADMIN_PASSWORD` (it resets the admin password to the current `ADMIN_PASSWORD` value).
