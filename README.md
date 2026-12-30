@@ -163,7 +163,7 @@ Full annotations live in [`backend/.env.example`](backend/.env.example). Key var
 | `NIMBUSPOST_PICKUP_PINCODE` | Optional origin pincode for rate lookups. Falls back to the registered warehouse pincode (`506002` for `brundavan fashions`). |
 | `NIMBUSPOST_BASE_URL`, `NIMBUSPOST_DEFAULT_*` | Optional API base URL (default `https://api-v2.nimbuspost.com/v2`) and default parcel weight/dimensions used when not specified on a request. |
 | `NIMBUSPOST_TRACKING_CACHE_MINUTES` | Optional freshness window for saved tracking status (default `5`; `0` disables cached tracking responses). |
-| `NIMBUSPOST_WEBHOOK_SECRET` | Required in production. HMAC-SHA256 secret for `POST /api/shipping/webhook/nimbuspost`, sent as `x-nimbuspost-signature`. Endpoint returns 503 when unset in development. |
+| `NIMBUSPOST_WEBHOOK_SECRET` | Required in production. HMAC-SHA256 secret for `POST /api/shipping/webhook/nimbuspost`, sent as `x-nimbus-signature` (legacy alias: `x-nimbuspost-signature`). Endpoint returns 503 when unset in development. |
 | `GOOGLE_CLIENT_ID` | Google OAuth Web Client ID; must match the frontend value. Leave blank to disable Google sign-in. |
 | `IMAGE_STORAGE` | `mock` (development placeholders) or `cloudinary`. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER` | Required when `IMAGE_STORAGE=cloudinary`. `CLOUDINARY_FOLDER` is the base folder (default `brundavan`); uploads go to `<folder>/products` and `<folder>/categories`. |
@@ -252,7 +252,7 @@ The repository includes a Render Blueprint at [`render.yaml`](render.yaml) that 
 6. Never run seed against production. `npm start` and Render startup are zero-seed/zero-cleanup; provision admins with `ADMIN_EMAILS` or the admin user role endpoint, and export a read-only product backup (`npm run db:export-products`) before any migration. See [`HANDOVER_DEPLOY_CHECKLIST.md`](HANDOVER_DEPLOY_CHECKLIST.md).
 7. Deploy and confirm `https://<service>.onrender.com/api/health` returns `200` with `db: "connected"`.
 8. In the Razorpay Dashboard, add a webhook pointing to `https://<service>.onrender.com/api/payments/webhook`, subscribe to `payment.captured` and `order.paid`, and set the same signing secret as `RAZORPAY_WEBHOOK_SECRET` in Render. Ensure automatic payment capture is enabled in Razorpay (the endpoint handles captured payments, not `payment.authorized`).
-9. In the NimbusPost Dashboard, add a tracking webhook pointing to `https://<service>.onrender.com/api/shipping/webhook/nimbuspost` with the `x-nimbuspost-signature` header carrying the same signing secret as `NIMBUSPOST_WEBHOOK_SECRET` in Render.
+9. In the NimbusPost Dashboard, add a tracking webhook pointing to `https://<service>.onrender.com/api/shipping/webhook/nimbuspost` with the `x-nimbus-signature` header (legacy alias: `x-nimbuspost-signature`) carrying the same signing secret as `NIMBUSPOST_WEBHOOK_SECRET` in Render.
 
 Manual Render setup without the Blueprint uses the same root directory, build (`npm ci --omit=dev`), start (`npm start`), health path (`/api/health`), and environment variables.
 

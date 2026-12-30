@@ -57,13 +57,19 @@ export const adminRetryOrderLabel = asyncHandler(async (req, res) => {
   ).send(res);
 });
 
+function readSignatureHeader(value) {
+  const header = Array.isArray(value) ? value[0] : value;
+  return typeof header === 'string' ? header.trim() : '';
+}
+
 export const handleNimbusPostWebhook = asyncHandler(async (req, res) => {
   if (!isNimbusPostWebhookConfigured()) {
     throw ApiError.serviceUnavailable('NimbusPost webhook is not configured.');
   }
 
-  const signatureHeader = req.headers['x-nimbuspost-signature'];
-  const signature = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
+  const signature =
+    readSignatureHeader(req.headers['x-nimbus-signature']) ||
+    readSignatureHeader(req.headers['x-nimbuspost-signature']);
   const rawBody = req.rawBody;
   if (
     !rawBody ||

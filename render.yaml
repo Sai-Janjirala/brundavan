@@ -67,7 +67,7 @@ services:
         value: ekart
       - key: NIMBUSPOST_PREFERRED_COURIERS
         sync: false
-      # Shared secret for POST /api/shipping/webhook/nimbuspost (x-nimbuspost-signature).
+      # Shared secret for POST /api/shipping/webhook/nimbuspost (x-nimbus-signature, legacy alias x-nimbuspost-signature).
       # Required in production; generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
       - key: NIMBUSPOST_WEBHOOK_SECRET
         sync: false
