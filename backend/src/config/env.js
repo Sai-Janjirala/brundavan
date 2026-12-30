@@ -241,13 +241,25 @@ const nimbusPostPreferredCouriers = parseCourierList(
   process.env.NIMBUSPOST_PREFERRED_COURIERS || '',
 );
 
-const primaryAdminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+function normalizeAdminEmail(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function parseAdminEmailList(raw) {
+  return String(raw || '')
+    .split(/[\s,;]+/)
+    .map(normalizeAdminEmail)
+    .filter(Boolean);
+}
+
+const primaryAdminEmail = normalizeAdminEmail(process.env.ADMIN_EMAIL);
 const adminEmails = Array.from(
   new Set([
-    ...(process.env.ADMIN_EMAILS || '')
-      .split(',')
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
+    ...parseAdminEmailList(process.env.ADMIN_EMAILS),
     ...(primaryAdminEmail ? [primaryAdminEmail] : []),
   ]),
 );
@@ -280,7 +292,7 @@ const config = {
   },
   admin: {
     name: (process.env.ADMIN_NAME || 'Brundavan Admin').trim(),
-    email: (process.env.ADMIN_EMAIL || 'admin@brundavanfashions.in').trim().toLowerCase(),
+    email: primaryAdminEmail || 'admin@brundavanfashions.in',
     phone: (process.env.ADMIN_PHONE || '9876543210').trim(),
     password: process.env.ADMIN_PASSWORD || '',
   },

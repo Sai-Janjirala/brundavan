@@ -5,6 +5,10 @@ export function isAdminEmail(email) {
   return Boolean(normalized) && config.adminEmails.includes(normalized);
 }
 
+export function effectiveRole(user) {
+  return user.role === 'admin' && isAdminEmail(user.email) ? 'admin' : 'customer';
+}
+
 export function applyAdminEmailRole(user, email = user?.email) {
   if (!user || user.role === 'admin' || !isAdminEmail(email)) return false;
   user.role = 'admin';

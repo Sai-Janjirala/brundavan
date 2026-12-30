@@ -233,6 +233,7 @@ try {
   replSet = await MongoMemoryReplSet.create({
     replSet: { count: 1, storageEngine: 'wiredTiger' },
   });
+  process.env.ADMIN_EMAILS = 'shipping-admin@test.local';
   process.env.MONGODB_URI = replSet.getUri();
   delete process.env.MONGODB_DB_NAME;
   process.env.NODE_ENV = 'test';

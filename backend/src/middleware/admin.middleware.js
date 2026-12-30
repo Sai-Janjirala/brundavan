@@ -1,3 +1,4 @@
+import { effectiveRole } from '../utils/admin.js';
 import ApiError from '../utils/ApiError.js';
 
 export function requireRole(...roles) {
@@ -7,7 +8,7 @@ export function requireRole(...roles) {
     if (!req.user) {
       return next(ApiError.unauthorized('Please sign in to continue.'));
     }
-    if (!allowed.includes(req.user.role)) {
+    if (!allowed.includes(effectiveRole(req.user))) {
       return next(ApiError.forbidden('You do not have permission to perform this action.'));
     }
     return next();
@@ -18,7 +19,7 @@ export function isAdmin(req, _res, next) {
   if (!req.user) {
     return next(ApiError.unauthorized('Please sign in to continue.'));
   }
-  if (req.user.role !== 'admin') {
+  if (effectiveRole(req.user) !== 'admin') {
     return next(ApiError.forbidden('Admin access is required for this action.'));
   }
   return next();

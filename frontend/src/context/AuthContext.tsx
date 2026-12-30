@@ -11,6 +11,10 @@ import {
 import { authService } from '../services/auth.service';
 import type { AuthPayload, LoginInput, OtpVerifyInput, RegisterInput, User } from '../types';
 
+export function hasAdminAccess(user: User | null) {
+  return user?.role === 'admin' && user.isAdmin !== false;
+}
+
 interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;

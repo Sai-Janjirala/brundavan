@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { hasAdminAccess, useAuth } from '../../context/AuthContext';
 import { useAuthModal } from '../../context/AuthModalContext';
 import { AuthModal } from '../auth/AuthModal';
 import { PageLoader } from '../common/ui';
@@ -53,7 +53,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (user.role !== 'admin') {
+  if (!hasAdminAccess(user)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-cream-50 px-4 py-16">
         <div className="card w-full max-w-md p-8 text-center">
