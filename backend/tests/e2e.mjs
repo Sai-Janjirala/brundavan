@@ -172,6 +172,46 @@ try {
     assert.equal(res.status, 403);
   });
 
+  await check('admin can list users and grant or revoke admin role', async () => {
+    const forbiddenList = await api('/api/admin/users', { token: otherToken });
+    assert.equal(forbiddenList.status, 403);
+
+    const list = await api('/api/admin/users?search=vikram@test.local', { token: adminToken });
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    assert.equal(list.body.data.items.length, 1);
+    assert.equal(list.body.data.items[0].email, 'vikram@test.local');
+    const vikramId = list.body.data.items[0].id;
+
+    const selfDemote = await api(`/api/admin/users/${adminUser._id}/role`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'customer' },
+    });
+    assert.equal(selfDemote.status, 400, JSON.stringify(selfDemote.body));
+
+    const promote = await api(`/api/admin/users/${vikramId}/role`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'admin' },
+    });
+    assert.equal(promote.status, 200, JSON.stringify(promote.body));
+    assert.equal(promote.body.data.user.role, 'admin');
+
+    const promotedStats = await api('/api/admin/stats', { token: otherToken });
+    assert.equal(promotedStats.status, 200, JSON.stringify(promotedStats.body));
+
+    const demote = await api(`/api/admin/users/${vikramId}/role`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'customer' },
+    });
+    assert.equal(demote.status, 200, JSON.stringify(demote.body));
+    assert.equal(demote.body.data.user.role, 'customer');
+
+    const demotedStats = await api('/api/admin/stats', { token: otherToken });
+    assert.equal(demotedStats.status, 403);
+  });
+
   await check('ADMIN_EMAILS creates new matching accounts as admin and grants admin access', async () => {
     const email = 'promoted.admin@test.local';
     const reg = await api('/api/auth/register', {

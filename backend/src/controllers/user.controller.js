@@ -26,4 +26,25 @@ export const deleteAddress = asyncHandler(async (req, res) => {
   return new ApiResponse(200, { addresses }, 'Address removed successfully.').send(res);
 });
 
-export default { listAddresses, addAddress, updateAddress, deleteAddress };
+export const adminListUsers = asyncHandler(async (req, res) => {
+  const data = await userService.listUsers(req.query);
+  return new ApiResponse(200, data, 'Users fetched successfully.').send(res);
+});
+
+export const adminUpdateUserRole = asyncHandler(async (req, res) => {
+  const user = await userService.updateUserRole(
+    req.params.id,
+    req.body.role,
+    req.user._id,
+  );
+  return new ApiResponse(200, { user }, 'User role updated successfully.').send(res);
+});
+
+export default {
+  listAddresses,
+  addAddress,
+  updateAddress,
+  deleteAddress,
+  adminListUsers,
+  adminUpdateUserRole,
+};

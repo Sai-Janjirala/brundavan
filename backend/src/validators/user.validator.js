@@ -1,7 +1,8 @@
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 
+import { USER_ROLES } from '../models/User.js';
 import { INDIAN_PHONE_REGEX, normalizePhone } from '../utils/phone.js';
-import { toBooleanValue } from './helpers.js';
+import { toBooleanValue, toNumeric } from './helpers.js';
 
 const PINCODE_PATTERN = /^[1-8]\d{5}$/;
 
@@ -121,6 +122,47 @@ export const updateAddressValidator = [
 
 export const addressIdValidator = [
   param('addressId').isMongoId().withMessage('Invalid address id.'),
+];
+
+export const adminListUsersValidator = [
+  query('page')
+    .optional({ values: 'falsy' })
+    .customSanitizer(toNumeric)
+    .isInt({ min: 1 })
+    .withMessage('Page must be a positive whole number.')
+    .toInt(),
+  query('limit')
+    .optional({ values: 'falsy' })
+    .customSanitizer(toNumeric)
+    .isInt({ min: 1, max: 100 })
+    .withMessage('Limit must be a whole number between 1 and 100.')
+    .toInt(),
+  query('role')
+    .optional({ values: 'falsy' })
+    .isIn(USER_ROLES)
+    .withMessage('Role must be customer or admin.'),
+  query('search')
+    .optional({ values: 'falsy' })
+    .isString()
+    .withMessage('Search term must be text.')
+    .bail()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Search term cannot exceed 100 characters.'),
+];
+
+export const adminUpdateUserRoleValidator = [
+  param('id').isMongoId().withMessage('Invalid user id.'),
+  body('role')
+    .exists({ values: 'falsy' })
+    .withMessage('Role is required.')
+    .bail()
+    .isString()
+    .withMessage('Role must be text.')
+    .bail()
+    .trim()
+    .isIn(USER_ROLES)
+    .withMessage('Role must be customer or admin.'),
 ];
 
 export { trimField };
