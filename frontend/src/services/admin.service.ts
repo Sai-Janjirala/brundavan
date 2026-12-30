@@ -1,4 +1,5 @@
 import { apiRequest, buildQuery } from '../lib/api';
+import { clearCatalogCache } from './catalog.service';
 import type {
   AdminCategoryPayload,
   AdminOrdersQuery,
@@ -66,6 +67,7 @@ export const adminService = {
       method: 'POST',
       body: payload,
     });
+    clearCatalogCache();
     return result.category;
   },
 
@@ -74,13 +76,16 @@ export const adminService = {
       `/admin/categories/${encodeURIComponent(id)}`,
       { method: 'PATCH', body: payload },
     );
+    clearCatalogCache();
     return result.category;
   },
 
-  deleteCategory(id: string): Promise<{ id: string }> {
-    return apiRequest<{ id: string }>(`/admin/categories/${encodeURIComponent(id)}`, {
+  async deleteCategory(id: string): Promise<{ id: string }> {
+    const result = await apiRequest<{ id: string }>(`/admin/categories/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
+    clearCatalogCache();
+    return result;
   },
 
   listProducts(query: AdminProductQuery = {}): Promise<Paginated<Product>> {
@@ -111,6 +116,7 @@ export const adminService = {
       method: 'POST',
       body: payload,
     });
+    clearCatalogCache();
     return result.product;
   },
 
@@ -119,23 +125,28 @@ export const adminService = {
       `/admin/products/${encodeURIComponent(id)}`,
       { method: 'PATCH', body: payload },
     );
+    clearCatalogCache();
     return result.product;
   },
 
-  deleteProduct(id: string): Promise<{ id: string }> {
-    return apiRequest<{ id: string }>(`/admin/products/${encodeURIComponent(id)}`, {
+  async deleteProduct(id: string): Promise<{ id: string }> {
+    const result = await apiRequest<{ id: string }>(`/admin/products/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
+    clearCatalogCache();
+    return result;
   },
 
-  adjustStock(
+  async adjustStock(
     id: string,
     payload: StockAdjustPayload,
   ): Promise<{ product: Product; log: InventoryLog }> {
-    return apiRequest<{ product: Product; log: InventoryLog }>(
+    const result = await apiRequest<{ product: Product; log: InventoryLog }>(
       `/admin/products/${encodeURIComponent(id)}/stock`,
       { method: 'PATCH', body: payload },
     );
+    clearCatalogCache();
+    return result;
   },
 
   listOrders(query: AdminOrdersQuery = {}): Promise<Paginated<Order>> {
