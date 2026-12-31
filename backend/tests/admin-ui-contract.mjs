@@ -32,6 +32,7 @@ try {
   process.env.SHIPPING_FEE = '79';
   process.env.FREE_SHIPPING_THRESHOLD = '1999';
   process.env.COD_FEE = '0';
+  process.env.STORE_ALLOW_COD = 'true';
   process.env.MAX_QTY_PER_ITEM = '10';
 
   const { default: app } = await import(`${root}/app.js`);

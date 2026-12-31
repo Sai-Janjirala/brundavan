@@ -1,9 +1,8 @@
-import { Gift, Headset, RefreshCw, ShieldCheck, Truck } from 'lucide-react';
+import { Gift, Headset, ShieldCheck, Truck } from 'lucide-react';
 
 const TRUST_ITEMS = [
   { icon: Truck, title: 'Free Shipping', subtitle: 'All Over India' },
   { icon: ShieldCheck, title: 'Secure Payments', subtitle: '& Safe Shopping' },
-  { icon: RefreshCw, title: 'Easy Returns', subtitle: '& Exchange' },
   { icon: Gift, title: 'New Store Visiting', subtitle: 'Free Gift' },
   { icon: Headset, title: '24×7 Customer', subtitle: 'Support' },
 ];
@@ -12,7 +11,7 @@ export function TrustBar() {
   return (
     <section className="border-b border-[#EFE3D0] bg-[#FDF8F0] py-4">
       <div className="mx-auto max-w-7xl px-3 sm:px-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {TRUST_ITEMS.map(({ icon: Icon, title, subtitle }) => (
             <div
               key={title}

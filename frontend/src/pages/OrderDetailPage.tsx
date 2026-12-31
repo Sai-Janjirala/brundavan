@@ -21,8 +21,6 @@ import {
   PageLoader,
   StatusBadge,
 } from '../components/common/ui';
-import { CancelOrderModal } from '../components/orders/CancelOrderModal';
-import { useToast } from '../context/ToastContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { errorMessage } from '../lib/api';
 import { formatAddressLine } from '../lib/address';
@@ -37,14 +35,12 @@ function OrderDetailContent() {
   const [searchParams] = useSearchParams();
   const placed = searchParams.get('placed') === '1';
   const paid = searchParams.get('paid') === '1';
-  const { showToast } = useToast();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [bannerVisible, setBannerVisible] = useState(placed || paid);
-  const [cancelOpen, setCancelOpen] = useState(false);
   const [liveTracking, setLiveTracking] = useState<ShipmentTracking | null>(null);
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [trackingError, setTrackingError] = useState('');
@@ -169,11 +165,6 @@ function OrderDetailContent() {
     `Hello Brundavan Fashions! I need help with my order #${order.orderNumber}.`,
   );
 
-  const handleCancelled = (updated: Order) => {
-    setOrder(updated);
-    setCancelOpen(false);
-    showToast(`Order ${updated.orderNumber} has been cancelled.`, 'info');
-  };
 
   return (
     <div className="container-page py-8">
@@ -558,15 +549,6 @@ function OrderDetailContent() {
             </section>
           ) : null}
 
-          {order.canBeCancelled ? (
-            <button
-              type="button"
-              onClick={() => setCancelOpen(true)}
-              className="btn-outline w-full text-rose-600 hover:border-rose-200 hover:bg-rose-50"
-            >
-              Cancel this order
-            </button>
-          ) : null}
 
           <a
             href={helpMessage}
@@ -585,13 +567,6 @@ function OrderDetailContent() {
         </aside>
       </div>
 
-      {cancelOpen ? (
-        <CancelOrderModal
-          order={order}
-          onClose={() => setCancelOpen(false)}
-          onCancelled={handleCancelled}
-        />
-      ) : null}
     </div>
   );
 }

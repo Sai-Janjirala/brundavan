@@ -1,5 +1,4 @@
 import {
-  Banknote,
   MessageCircle,
   PackageCheck,
   ShieldCheck,
@@ -374,7 +373,7 @@ export function ProductDetailPage() {
             Ask about this saree on WhatsApp
           </a>
 
-          <div className="mt-6 grid grid-cols-3 gap-3 text-center">
+          <div className="mt-6 grid grid-cols-2 gap-3 text-center">
             <div className="rounded-2xl border border-plum-900/10 bg-white p-3">
               <Truck className="mx-auto h-5 w-5 text-plum-700" aria-hidden="true" />
               <p className="mt-1.5 text-[11px] leading-snug font-semibold text-plum-800">
@@ -385,12 +384,6 @@ export function ProductDetailPage() {
               <ShieldCheck className="mx-auto h-5 w-5 text-plum-700" aria-hidden="true" />
               <p className="mt-1.5 text-[11px] leading-snug font-semibold text-plum-800">
                 Secure Razorpay payments
-              </p>
-            </div>
-            <div className="rounded-2xl border border-plum-900/10 bg-white p-3">
-              <Banknote className="mx-auto h-5 w-5 text-plum-700" aria-hidden="true" />
-              <p className="mt-1.5 text-[11px] leading-snug font-semibold text-plum-800">
-                Cash on Delivery
               </p>
             </div>
           </div>

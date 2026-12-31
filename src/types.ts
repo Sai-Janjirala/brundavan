@@ -38,6 +38,6 @@ export interface BookingFormData {
   pincode: string;
   storeLocation: 'Warangal — Chowrastha' | 'Hanamkonda — Chowrastha';
   visitDate: string;
-  paymentMethod: 'COD' | 'UPI' | 'Pay at Store';
+  paymentMethod: 'UPI' | 'Pay at Store';
   notes: string;
 }

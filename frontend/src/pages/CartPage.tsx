@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Banknote,
   ShieldCheck,
   ShoppingBag,
   Trash2,
@@ -226,10 +225,6 @@ export function CartPage() {
               <li className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-plum-700" aria-hidden="true" />
                 Secure Razorpay payments
-              </li>
-              <li className="flex items-center gap-2">
-                <Banknote className="h-4 w-4 text-plum-700" aria-hidden="true" />
-                Cash on Delivery available
               </li>
             </ul>
           </div>

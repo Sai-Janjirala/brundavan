@@ -18,7 +18,7 @@ export function getPaymentConfig() {
   return {
     configured,
     razorpayEnabled: configured,
-    codEnabled: true,
+    codEnabled: config.store.codEnabled,
     keyId: configured ? config.razorpay.keyId : '',
     currency: 'INR',
     name: 'Brundavan Fashions',
@@ -65,7 +65,7 @@ export function buildRazorpayCheckout(order) {
 export async function createRazorpayOrder({ amount, receipt, notes = {} }) {
   if (!isRazorpayConfigured()) {
     throw ApiError.serviceUnavailable(
-      'Online payments are not configured yet. Please choose Cash on Delivery.',
+      'Online payments are not configured yet. Please contact the store.',
     );
   }
 
@@ -95,7 +95,7 @@ export async function createRazorpayOrder({ amount, receipt, notes = {} }) {
       error?.error?.description || error?.message || error,
     );
     throw ApiError.badGateway(
-      'Could not start online payment right now. Please try again or choose Cash on Delivery.',
+      'Could not start online payment right now. Please try again later.',
     );
   }
 }
