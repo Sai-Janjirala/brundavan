@@ -1590,6 +1590,26 @@ export async function createOrderShipment(orderId, options = {}) {
   const codCollectable = resolveCollectableAmount(order);
   const isCod = order.paymentMethod === 'COD';
   const paymentMode = isCod ? 'cod' : 'prepaid';
+  const charges = {
+    shipping_charges: round2(Number(order.shippingFee ?? 0)),
+    cod_charges: round2(Number(order.codFee ?? 0)),
+    discount_amount: round2(Number(order.discount ?? 0)),
+  };
+  if (isCod) {
+    // Some shipment routes validate COD against item lines before adding org_charges.
+    for (const [field, name] of [['shipping_charges', 'Shipping fee'], ['cod_charges', 'COD fee']]) {
+      if (charges[field] > 0) {
+        items.push({ name, qty: 1, price: charges[field], tax_rate: 0 });
+        charges[field] = 0;
+      }
+    }
+    const itemTotal = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
+    if (itemTotal - Math.round(charges.discount_amount * 100) !== Math.round(codCollectable * 100)) {
+      throw new ApiError(422, 'Shipment items and fees do not match the COD total.', {
+        code: 'ORDER_TOTAL_MISMATCH',
+      });
+    }
+  }
 
   const warehouse = await getRegisteredWarehouse();
   const selection = await resolveShipmentCourierForOrder(order, {
@@ -1604,12 +1624,7 @@ export async function createOrderShipment(orderId, options = {}) {
     order_type: 'b2c',
     payment_mode: paymentMode,
     order_collectable_amount: isCod ? codCollectable : 0,
-    // NimbusPost computes the invoice from items and buyer-facing charges in rupees.
-    org_charges: {
-      shipping_charges: round2(Number(order.shippingFee ?? 0)),
-      cod_charges: round2(Number(order.codFee ?? 0)),
-      discount_amount: round2(Number(order.discount ?? 0)),
-    },
+    org_charges: charges,
     warehouse_id: warehouse.id,
     shipping_address: shippingAddress,
     items,

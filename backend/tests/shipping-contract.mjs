@@ -644,6 +644,7 @@ try {
   console.log('PASS tracking handles unknown and invalid AWBs');
 
   const dryRunOrder = await createOrder({
+    shippingFee: 79,
     paymentMethod: 'COD',
     paymentStatus: 'Pending',
   });
@@ -659,6 +660,10 @@ try {
   assert.equal(dryRun.body.data.selection.courierId, 'c-cheap');
   assert.equal(dryRun.body.data.providerPayload.courier_id, 'c-cheap');
   assert.equal(dryRun.body.data.providerPayload.order_number, dryRunOrder.orderNumber);
+  const invoice = dryRun.body.data.providerPayload;
+  assert.equal(invoice.order_collectable_amount, 1279);
+  assert.equal(invoice.items.reduce((sum, item) => sum + item.price * item.qty, 0), 1279);
+  assert.equal(invoice.org_charges.shipping_charges, 0);
   assert.equal(countNimbusCalls('POST', '/shipments'), shipmentsBeforeDryRun);
   const storedDryRunOrder = await Order.findById(dryRunOrder._id);
   assert.equal(storedDryRunOrder.tracking?.awb, undefined);
@@ -717,7 +722,7 @@ try {
   assert.equal(codCall.body.order_type, 'b2c');
   assert.equal(codCall.body.payment_mode, 'cod');
   assert.deepEqual(codCall.body.org_charges, {
-    shipping_charges: 79, cod_charges: 49, discount_amount: 100,
+    shipping_charges: 0, cod_charges: 0, discount_amount: 100,
   });
   assert.equal(codCall.body.order_collectable_amount, 1228);
   assert.equal(codOrder.totalAmount, 1228);
@@ -732,6 +737,8 @@ try {
   assert.equal(codCall.body.shipping_address.email, 'shipping-customer@test.local');
   assert.deepEqual(codCall.body.items, [
     { name: 'Kanchi Silk Saree', qty: 1, price: 1200, tax_rate: 0, sku: 'SKU-001' },
+    { name: 'Shipping fee', qty: 1, price: 79, tax_rate: 0 },
+    { name: 'COD fee', qty: 1, price: 49, tax_rate: 0 },
   ]);
   assert.deepEqual(codCall.body.package, { weight: 0.7, length: 35, width: 25, height: 6 });
 
