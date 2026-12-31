@@ -32,9 +32,11 @@ try {
   process.env.SHIPPING_FEE = '79';
   process.env.FREE_SHIPPING_THRESHOLD = '1999';
   process.env.COD_FEE = '0';
-  process.env.STORE_ALLOW_COD = 'true';
   process.env.MAX_QTY_PER_ITEM = '10';
 
+  // Create a legacy COD fixture for admin fulfillment coverage only.
+  const { default: config } = await import(`${root}/config/env.js`);
+  config.store.codEnabled = true;
   const { default: app } = await import(`${root}/app.js`);
   const { connectDB } = await import(`${root}/config/db.js`);
   const { default: User } = await import(`${root}/models/User.js`);

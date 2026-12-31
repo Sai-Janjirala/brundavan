@@ -1,7 +1,6 @@
 import {
   AlertCircle,
   ArrowLeft,
-  Banknote,
   Check,
   CreditCard,
   MapPin,
@@ -37,7 +36,6 @@ import { paymentService } from '../services/payment.service';
 import type {
   CreateOrderPayload,
   PaymentConfig,
-  PaymentMethod,
 } from '../types';
 
 const FALLBACK_CONFIG: PaymentConfig = {
@@ -64,7 +62,6 @@ function CheckoutContent() {
   const [configWarning, setConfigWarning] = useState('');
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [note, setNote] = useState('');
   const [orderError, setOrderError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -114,40 +111,25 @@ function CheckoutContent() {
   }, [addresses, selectedAddressId]);
 
   const config = paymentConfig ?? FALLBACK_CONFIG;
-  const codAvailable = config.codEnabled;
   const razorpayAvailable =
     config.razorpayEnabled && config.configured && Boolean(config.keyId || env.razorpayKeyId);
 
   useEffect(() => {
-    if (!paymentConfig) return;
-    if (paymentMethod === 'COD' && !codAvailable && razorpayAvailable) {
-      setPaymentMethod('Razorpay');
-    } else if (paymentMethod === 'Razorpay' && !razorpayAvailable && codAvailable) {
-      setPaymentMethod('COD');
-    }
-  }, [paymentConfig, paymentMethod, codAvailable, razorpayAvailable]);
-
-  useEffect(() => {
     idempotencyKeyRef.current = createIdempotencyKey();
-  }, [paymentMethod, selectedAddressId]);
+  }, [selectedAddressId]);
 
   const selectedAddress = addresses.find((address) => address.id === selectedAddressId) || null;
 
   const shippingFee = subtotal >= config.freeShippingThreshold ? 0 : config.shippingFee;
-  const codFee = paymentMethod === 'COD' ? config.codFee : 0;
-  const total = subtotal + shippingFee + codFee;
-  const noPaymentMethodAvailable = configLoading
-    ? false
-    : paymentMethod === 'COD'
-      ? !codAvailable
-      : !razorpayAvailable;
 
+  const total = subtotal + shippingFee;
+  const noPaymentMethodAvailable = !configLoading && !razorpayAvailable;
   const canPlaceOrder =
     Boolean(selectedAddress) &&
     items.length > 0 &&
     !submitting &&
     !configLoading &&
-    (paymentMethod === 'COD' ? codAvailable : razorpayAvailable);
+    razorpayAvailable;
 
   const handleAddAddress = async (values: AddressFormValues) => {
     const result = await addressService.add(formToAddressInput(values));
@@ -179,21 +161,14 @@ function CheckoutContent() {
       const payload: CreateOrderPayload = {
         items: items.map((item) => ({ product: item.productId, quantity: item.quantity })),
         shippingAddress: formToShippingAddress(addressToForm(selectedAddress)),
-        paymentMethod,
+        paymentMethod: 'Razorpay',
         customerNote: note.trim() || undefined,
       };
 
       const result = await orderService.createOrder(payload, idempotencyKeyRef.current);
 
-      if (result.payment.method === 'COD') {
-        clearCart();
-        showToast('Order placed successfully!', 'success');
-        navigate(`/orders/${result.order.id}?placed=1`);
-        return;
-      }
-
       const payment = result.payment;
-      if (!payment.configured || !payment.razorpayOrderId) {
+      if (payment.method !== 'Razorpay' || !payment.configured || !payment.razorpayOrderId) {
         setOrderError(
           'Online payments are not available right now. Your order is saved — please contact us on WhatsApp.',
         );
@@ -286,12 +261,8 @@ function CheckoutContent() {
   }
 
   const buttonLabel = submitting
-    ? paymentMethod === 'COD'
-      ? 'Placing your order…'
-      : 'Opening secure payment…'
-    : paymentMethod === 'COD'
-      ? `Place order · ${formatCurrency(total)}`
-      : `Pay securely · ${formatCurrency(total)}`;
+    ? 'Opening secure payment…'
+    : `Pay securely · ${formatCurrency(total)}`;
 
   return (
     <div className="container-page py-8">
@@ -418,82 +389,21 @@ function CheckoutContent() {
               </div>
             ) : (
               <div className="mt-4 space-y-3">
-                {codAvailable ? (
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('COD')}
-                    disabled={!codAvailable}
-                    aria-pressed={paymentMethod === 'COD'}
-                    className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                      paymentMethod === 'COD'
-                        ? 'border-plum-700 bg-plum-50/70 ring-2 ring-plum-700/15'
-                        : 'border-plum-900/10 bg-white hover:border-plum-300'
-                    }`}
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-100 text-gold-700">
-                      <Banknote className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-plum-950">Cash on Delivery</span>
-                        <span
-                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                            paymentMethod === 'COD'
-                              ? 'border-plum-700 bg-plum-700 text-white'
-                              : 'border-plum-300 text-transparent'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          <Check className="h-3 w-3" />
-                        </span>
-                      </span>
-                      <span className="mt-1 block text-xs leading-relaxed text-plum-600">
-                        Pay in cash or UPI when your saree is delivered.
-                        {config.codFee > 0
-                          ? ` A handling fee of ${formatCurrency(config.codFee)} applies.`
-                          : ' No extra fee.'}
-                      </span>
-                    </span>
-                  </button>
-                ) : null}
 
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('Razorpay')}
-                  disabled={!razorpayAvailable}
-                  aria-pressed={paymentMethod === 'Razorpay'}
-                  className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                    paymentMethod === 'Razorpay'
-                      ? 'border-plum-700 bg-plum-50/70 ring-2 ring-plum-700/15'
-                      : 'border-plum-900/10 bg-white hover:border-plum-300'
-                  }`}
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-plum-100 text-plum-700">
-                    <CreditCard className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span className="flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-plum-950">Pay securely online</span>
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                          paymentMethod === 'Razorpay'
-                            ? 'border-plum-700 bg-plum-700 text-white'
-                            : 'border-plum-300 text-transparent'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        <Check className="h-3 w-3" />
-                      </span>
-                    </span>
-                    <span className="mt-1 block text-xs leading-relaxed text-plum-600">
-                      UPI, credit/debit cards, netbanking &amp; wallets via Razorpay.
-                      {!razorpayAvailable
-                        ? ' Online payments are currently unavailable.'
-                        : ''}
-                    </span>
-                  </span>
-                </button>
-
+                <div className="flex items-start gap-3 rounded-2xl border border-plum-300 bg-plum-50/70 p-4">
+                  <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-plum-700" aria-hidden="true" />
+                  <div>
+                    <p className="font-bold text-plum-950">Pay online with Razorpay</p>
+                    <p className="mt-1 text-xs leading-relaxed text-plum-600">
+                      UPI, credit and debit cards, netbanking or wallets
+                    </p>
+                    {config.keyId?.startsWith('rzp_test_') && (
+                      <p role="status" className="mt-2 text-sm font-semibold text-amber-900">
+                        Test mode is active. No real payment will be collected.
+                      </p>
+                    )}
+                  </div>
+                </div>
                 {noPaymentMethodAvailable ? (
                   <p className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -589,12 +499,6 @@ function CheckoutContent() {
                   )}
                 </dd>
               </div>
-              {codFee > 0 ? (
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-plum-600">COD handling fee</dt>
-                  <dd className="font-semibold text-plum-950">{formatCurrency(codFee)}</dd>
-                </div>
-              ) : null}
             </dl>
 
             {subtotal < config.freeShippingThreshold && shippingFee > 0 ? (

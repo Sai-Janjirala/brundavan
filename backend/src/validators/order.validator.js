@@ -148,10 +148,10 @@ export const createOrderValidator = [
       return value;
     })
     .isString()
-    .withMessage('Payment method must be either Razorpay or COD.')
+    .withMessage('Please use Razorpay for online payment.')
     .bail()
     .isIn(PAYMENT_METHODS)
-    .withMessage('Payment method must be either Razorpay or COD.'),
+    .withMessage('Please use Razorpay for online payment.'),
   body('customerNote')
     .optional({ values: 'falsy' })
     .isString()
