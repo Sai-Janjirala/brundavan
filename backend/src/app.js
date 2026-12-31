@@ -69,6 +69,9 @@ function healthCheck(_req, res) {
     data: {
       status: 'ok',
       uptimeSeconds: Math.round(process.uptime()),
+      revision: /^[a-f0-9]{40}$/i.test(process.env.RENDER_GIT_COMMIT || '')
+        ? process.env.RENDER_GIT_COMMIT
+        : undefined,
       environment: config.nodeEnv,
       db: DB_STATES[mongoose.connection.readyState] || 'unknown',
       shipping: {
