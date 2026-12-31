@@ -1039,9 +1039,7 @@ async function findExistingProviderShipment(orderNumber) {
       (item) =>
         pickString(item.order_number, item.orderNumber, item.order?.order_number) === orderNumber,
     );
-    const candidates = exactMatches.length > 0 ? exactMatches : orders;
-
-    for (const candidate of candidates) {
+    for (const candidate of exactMatches) {
       const summary = normalizeShipmentResult({ data: candidate });
       if (summary.awb) return summary;
     }
@@ -1606,6 +1604,12 @@ export async function createOrderShipment(orderId, options = {}) {
     order_type: 'b2c',
     payment_mode: paymentMode,
     order_collectable_amount: isCod ? codCollectable : 0,
+    // NimbusPost computes the invoice from items and buyer-facing charges in rupees.
+    org_charges: {
+      shipping_charges: round2(Number(order.shippingFee ?? 0)),
+      cod_charges: round2(Number(order.codFee ?? 0)),
+      discount_amount: round2(Number(order.discount ?? 0)),
+    },
     warehouse_id: warehouse.id,
     shipping_address: shippingAddress,
     items,

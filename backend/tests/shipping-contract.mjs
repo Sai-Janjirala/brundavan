@@ -683,6 +683,8 @@ try {
   const codOrder = await createOrder({
     paymentMethod: 'COD',
     paymentStatus: 'Pending',
+    shippingFee: 79,
+    codFee: 49,
     discount: 100,
   });
   const codShipment = await api(`/api/admin/orders/${codOrder.id}/shipment`, {
@@ -714,8 +716,11 @@ try {
   assert.equal(codCall.body.order_number, codOrder.orderNumber);
   assert.equal(codCall.body.order_type, 'b2c');
   assert.equal(codCall.body.payment_mode, 'cod');
-  assert.equal(codCall.body.order_collectable_amount, 1100);
-  assert.equal(codOrder.totalAmount, 1100);
+  assert.deepEqual(codCall.body.org_charges, {
+    shipping_charges: 79, cod_charges: 49, discount_amount: 100,
+  });
+  assert.equal(codCall.body.order_collectable_amount, 1228);
+  assert.equal(codOrder.totalAmount, 1228);
   assert.equal(codCall.body.warehouse_id, 'wh-test-1');
   assert.equal(codCall.body.courier_id, 'courier-9');
   assert.equal(codCall.body.shipping_address.name, 'Asha Rao');
@@ -858,6 +863,7 @@ try {
   assert.equal(prepaidCall.body.order_number, prepaidOrder.orderNumber);
   assert.equal(prepaidCall.body.payment_mode, 'prepaid');
   assert.equal(prepaidCall.body.order_collectable_amount, 0);
+  assert.equal(prepaidCall.body.org_charges.shipping_charges, 79);
   assert.equal(prepaidCall.body.courier_id, 'c-cheap');
   assert.deepEqual(prepaidCall.body.package, { weight: 0.5, length: 30, width: 25, height: 5 });
   assert.equal(prepaidShipment.body.data.shipment.labelUrl, 'https://labels.test/np-order-2.pdf');
