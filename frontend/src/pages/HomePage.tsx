@@ -70,7 +70,7 @@ function ProductSection({
 }
 
 export function HomePage() {
-  useDocumentTitle('Handpicked Sarees & Handloom Weaves');
+  useDocumentTitle();
 
   const [featured, setFeatured] = useState<Product[]>([]);
   const [newest, setNewest] = useState<Product[]>([]);
