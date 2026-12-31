@@ -356,9 +356,8 @@ const config = {
     twilio,
   },
   store: {
-    // Keep the existing checkout usable during the transition from test to live keys.
-    codEnabled: toBool('STORE_ALLOW_COD', isProd && razorpayKeyId.startsWith('rzp_test_')),
-    customerCancellation: toBool('STORE_ALLOW_CUSTOMER_CANCELLATION', false),
+    codEnabled: false,
+    customerCancellation: false,
     shippingFee: toNumber('SHIPPING_FEE', 79, { min: 0 }),
     freeShippingThreshold: toNumber('FREE_SHIPPING_THRESHOLD', 1999, { min: 0 }),
     codFee: toNumber('COD_FEE', 0, { min: 0 }),

@@ -314,7 +314,7 @@ export async function placeOrder({ userId, payload, idempotencyKey: headerKey })
   }
   if (!['Razorpay', 'COD'].includes(paymentMethod)) {
     throw ApiError.unprocessable('Validation failed.', [
-      { field: 'paymentMethod', message: 'Payment method must be either Razorpay or COD.' },
+      { field: 'paymentMethod', message: 'Please use Razorpay for online payment.' },
     ]);
   }
 
