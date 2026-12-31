@@ -5,7 +5,6 @@ import { whatsappUrl } from '../../lib/config';
 import { AuthModal } from '../auth/AuthModal';
 import { Footer } from './Footer';
 import { Header } from './Header';
-import { ServerWakingBanner } from './ServerWakingBanner';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -19,7 +18,6 @@ export function Layout() {
   return (
     <div className="flex min-h-screen flex-col bg-cream-50 text-plum-950">
       <ScrollToTop />
-      <ServerWakingBanner />
       <Header />
       <main className="flex-1">
         <Outlet />

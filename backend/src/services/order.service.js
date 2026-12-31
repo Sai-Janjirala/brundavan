@@ -309,6 +309,9 @@ export async function placeOrder({ userId, payload, idempotencyKey: headerKey })
   const key =
     normalizeIdempotencyKey(headerKey) || normalizeIdempotencyKey(payload.idempotencyKey);
   const paymentMethod = payload.paymentMethod;
+  if (paymentMethod === 'COD' && !config.store.codEnabled) {
+    throw ApiError.forbidden('Please use online payment for new orders.');
+  }
   if (!['Razorpay', 'COD'].includes(paymentMethod)) {
     throw ApiError.unprocessable('Validation failed.', [
       { field: 'paymentMethod', message: 'Payment method must be either Razorpay or COD.' },
@@ -368,6 +371,9 @@ export async function getMyOrder(userId, orderId) {
 }
 
 export async function cancelMyOrder(userId, orderId, { reason } = {}) {
+  if (!config.store.customerCancellation) {
+    throw ApiError.forbidden('Customer cancellation is unavailable. Please contact the store.');
+  }
   const existing = await Order.findById(orderId);
   if (!existing || String(existing.customer) !== String(userId)) {
     throw ApiError.notFound('Order not found.');

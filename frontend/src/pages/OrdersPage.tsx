@@ -1,4 +1,4 @@
-import { Package, ShoppingBag, XCircle } from 'lucide-react';
+import { Package, ShoppingBag } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthGate } from '../components/common/AuthGate';
@@ -8,8 +8,6 @@ import {
   Pagination,
   StatusBadge,
 } from '../components/common/ui';
-import { CancelOrderModal } from '../components/orders/CancelOrderModal';
-import { useToast } from '../context/ToastContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { errorMessage } from '../lib/api';
 import { formatCurrency, formatDate } from '../lib/format';
@@ -28,7 +26,6 @@ const STATUS_TABS: { value: '' | OrderStatus; label: string }[] = [
 const PAGE_LIMIT = 8;
 
 function OrdersContent() {
-  const { showToast } = useToast();
   const [status, setStatus] = useState<'' | OrderStatus>('');
   const [page, setPage] = useState(1);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -36,7 +33,6 @@ function OrdersContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,11 +63,6 @@ function OrdersContent() {
     setPage(1);
   };
 
-  const handleCancelled = (updated: Order) => {
-    setCancelOrder(null);
-    showToast(`Order ${updated.orderNumber} has been cancelled.`, 'info');
-    setReloadKey((key) => key + 1);
-  };
 
   const changePage = (nextPage: number) => {
     setPage(nextPage);
@@ -246,16 +237,6 @@ function OrdersContent() {
                             : `Last updated ${formatDate(order.updatedAt)}`}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
-                        {order.canBeCancelled ? (
-                          <button
-                            type="button"
-                            onClick={() => setCancelOrder(order)}
-                            className="btn-outline h-9 px-4 text-xs text-rose-600 hover:border-rose-200 hover:bg-rose-50"
-                          >
-                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            Cancel order
-                          </button>
-                        ) : null}
                         <Link
                           to={`/orders/${order.id}`}
                           className="btn-primary h-9 px-4 text-xs"
@@ -278,13 +259,6 @@ function OrdersContent() {
         )}
       </div>
 
-      {cancelOrder ? (
-        <CancelOrderModal
-          order={cancelOrder}
-          onClose={() => setCancelOrder(null)}
-          onCancelled={handleCancelled}
-        />
-      ) : null}
     </div>
   );
 }

@@ -38,15 +38,4 @@ export const orderService = {
     const result = await apiRequest<{ order: Order }>(`/orders/${encodeURIComponent(orderId)}`);
     return result.order;
   },
-
-  async cancel(orderId: string, reason?: string): Promise<Order> {
-    const result = await apiRequest<{ order: Order }>(
-      `/orders/${encodeURIComponent(orderId)}/cancel`,
-      {
-        method: 'POST',
-        body: reason?.trim() ? { reason: reason.trim() } : {},
-      },
-    );
-    return result.order;
-  },
 };

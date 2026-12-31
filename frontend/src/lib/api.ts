@@ -86,29 +86,11 @@ export interface ApiRequestOptions {
 // first visit succeeds instead of erroring. Mutations are never auto-retried,
 // so orders/products can never be duplicated by a retry.
 const REQUEST_TIMEOUT_MS = 25_000;
-const MAX_GET_RETRIES = 2;
+// Allow the first catalog request to survive a sleeping instance even if the proxy
+// immediately returns several 502s. Other GETs keep their shorter retry schedule.
+const CATALOG_BACKOFF_MS = [1500, 3500, 7000, 12000, 16000, 20000];
 const RETRY_BACKOFF_MS = [1_000, 2_500];
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
-const WAKING_BANNER_DELAY_MS = 3_500;
-
-// "Waking up" banner state: true while any request has been in flight
-// longer than WAKING_BANNER_DELAY_MS. Clears when requests settle.
-let slowRequestCount = 0;
-const wakingListeners = new Set<(waking: boolean) => void>();
-
-export function onServerWakingChange(listener: (waking: boolean) => void): () => void {
-  wakingListeners.add(listener);
-  listener(slowRequestCount > 0);
-  return () => wakingListeners.delete(listener);
-}
-
-function setSlowRequest(delta: number) {
-  const was = slowRequestCount > 0;
-  slowRequestCount = Math.max(0, slowRequestCount + delta);
-  const is = slowRequestCount > 0;
-  if (was !== is) wakingListeners.forEach((listener) => listener(is));
-}
-
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason);
@@ -130,11 +112,6 @@ async function fetchOnce(
   if (externalSignal?.aborted) controller.abort(externalSignal.reason);
   else externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
   const timeout = setTimeout(() => controller.abort(new Error('REQUEST_TIMEOUT')), REQUEST_TIMEOUT_MS);
-  let markedSlow = false;
-  const slowTimer = setTimeout(() => {
-    markedSlow = true;
-    setSlowRequest(1);
-  }, WAKING_BANNER_DELAY_MS);
   try {
     return await fetch(`${env.apiBaseUrl}${path}`, {
       ...init,
@@ -143,9 +120,7 @@ async function fetchOnce(
     });
   } finally {
     clearTimeout(timeout);
-    clearTimeout(slowTimer);
     externalSignal?.removeEventListener('abort', onExternalAbort);
-    if (markedSlow) setSlowRequest(-1);
   }
 }
 
@@ -163,11 +138,17 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     requestBody = JSON.stringify(body);
   }
 
-  const maxAttempts = method === 'GET' ? MAX_GET_RETRIES + 1 : 1;
+  const catalogRead = method === 'GET' && /^\/(products|categories)(?:[/?]|$)/.test(path);
+  const backoff = catalogRead ? CATALOG_BACKOFF_MS : RETRY_BACKOFF_MS;
+  const deadline = Date.now() + 65_000;
+  const maxAttempts = method === 'GET' ? backoff.length + 1 : 1;
   let lastError: unknown = null;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    if (attempt > 0) await sleep(RETRY_BACKOFF_MS[attempt - 1] ?? 2_500, signal);
+    if (attempt > 0) {
+      if (catalogRead && Date.now() >= deadline) break;
+      await sleep(Math.min(backoff[attempt - 1], Math.max(0, deadline - Date.now())), signal);
+    }
     let response: Response;
     try {
       response = await fetchOnce(path, { method, headers: requestHeaders, body: requestBody }, signal);
@@ -192,9 +173,14 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       }
     }
 
+    if (catalogRead && response.ok && (!payload || typeof payload !== 'object' || !('data' in payload))) {
+      // A proxy can serve a temporary HTML page with HTTP 200 during startup.
+      lastError = new ApiError('The collection is temporarily unavailable. Please try again.', 503);
+      continue;
+    }
     if (!response.ok) {
       if (RETRYABLE_STATUSES.has(response.status) && attempt < maxAttempts - 1) {
-        lastError = new ApiError('Store server is waking up. Please try again shortly.', response.status, {
+        lastError = new ApiError('Please try again shortly.', response.status, {
           code: 'SERVER_WAKING',
         });
         continue;

@@ -131,7 +131,7 @@ export function Footer() {
           <p>
             © {year} {env.brandName}. All rights reserved.
           </p>
-          <p>Secure payments via Razorpay UPI / Cards · Cash on Delivery available</p>
+          <p>Secure payments via Razorpay UPI / Cards</p>
         </div>
       </div>
     </footer>
