@@ -40,7 +40,6 @@ function toPriceNumber(value: string): number | undefined {
 }
 
 export function ShopPage() {
-  useDocumentTitle('Shop Sarees');
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -182,6 +181,7 @@ export function ShopPage() {
   };
 
   const selectedCategory = categories.find((item) => item.slug === category);
+  useDocumentTitle(selectedCategory?.name || 'Shop Sarees');
   const activeFilterCount = [category, minPrice, maxPrice, inStock ? 'true' : ''].filter(
     Boolean,
   ).length;
