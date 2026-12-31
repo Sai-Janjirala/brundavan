@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import config from '../config/env.js';
 
 import { generateOrderNumber } from '../utils/orderNumber.js';
 import { round2 } from '../utils/money.js';
@@ -409,6 +410,7 @@ orderSchema.virtual('isPaid').get(function isPaid() {
 });
 
 orderSchema.virtual('canBeCancelled').get(function canBeCancelled() {
+  if (!config.store.customerCancellation) return false;
   return (
     ['Placed', 'Packed'].includes(this.orderStatus) &&
     !['Refunded', 'Failed'].includes(this.paymentStatus)

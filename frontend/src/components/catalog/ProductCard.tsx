@@ -65,7 +65,11 @@ export function ProductCard({ product }: { product: Product }) {
 
       <div className="flex flex-1 flex-col p-4">
         <p className="text-[11px] font-bold tracking-[0.14em] text-plum-500 uppercase">
-          {product.category?.name || 'Saree'}
+          {product.category?.slug ? (
+            <Link to={`/shop?category=${encodeURIComponent(product.category.slug)}`} className="hover:underline">
+              {product.category.name}
+            </Link>
+          ) : product.category?.name || 'Saree'}
         </p>
         <h3 className="mt-1 font-display text-base leading-snug font-bold text-plum-950">
           <Link to={`/product/${product.slug}`} className="line-clamp-2 hover:text-plum-700">
@@ -77,10 +81,10 @@ export function ProductCard({ product }: { product: Product }) {
           {product.color?.name ? ` · ${product.color.name}` : ''}
         </p>
 
-        <div className="mt-3 flex items-baseline gap-2">
+        <div className="mt-3 flex flex-wrap items-baseline gap-2">
           <span className="text-lg font-bold text-plum-950">{formatCurrency(price)}</span>
           {hasDiscount ? (
-            <span className="text-sm text-plum-400 line-through">{formatCurrency(mrp)}</span>
+            <span className="text-xs text-plum-500 line-through">MRP {formatCurrency(mrp)}</span>
           ) : null}
         </div>
 

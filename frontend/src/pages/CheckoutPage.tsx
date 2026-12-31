@@ -43,7 +43,7 @@ import type {
 const FALLBACK_CONFIG: PaymentConfig = {
   configured: false,
   razorpayEnabled: false,
-  codEnabled: true,
+  codEnabled: false,
   keyId: env.razorpayKeyId,
   currency: 'INR',
   name: env.brandName,
@@ -92,7 +92,7 @@ function CheckoutContent() {
         if (cancelled) return;
         setPaymentConfig(FALLBACK_CONFIG);
         setConfigWarning(
-          'We could not load live payment settings. Standard delivery charges and Cash on Delivery are shown.',
+          'We could not load live payment settings. Please refresh to try again.',
         );
       })
       .finally(() => {
@@ -195,7 +195,7 @@ function CheckoutContent() {
       const payment = result.payment;
       if (!payment.configured || !payment.razorpayOrderId) {
         setOrderError(
-          'Online payments are not available right now. Your order is saved — please switch to Cash on Delivery or contact us on WhatsApp.',
+          'Online payments are not available right now. Your order is saved — please contact us on WhatsApp.',
         );
         return;
       }
@@ -418,42 +418,44 @@ function CheckoutContent() {
               </div>
             ) : (
               <div className="mt-4 space-y-3">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('COD')}
-                  disabled={!codAvailable}
-                  aria-pressed={paymentMethod === 'COD'}
-                  className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                    paymentMethod === 'COD'
-                      ? 'border-plum-700 bg-plum-50/70 ring-2 ring-plum-700/15'
-                      : 'border-plum-900/10 bg-white hover:border-plum-300'
-                  }`}
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-100 text-gold-700">
-                    <Banknote className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span className="flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-plum-950">Cash on Delivery</span>
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                          paymentMethod === 'COD'
-                            ? 'border-plum-700 bg-plum-700 text-white'
-                            : 'border-plum-300 text-transparent'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        <Check className="h-3 w-3" />
+                {codAvailable ? (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('COD')}
+                    disabled={!codAvailable}
+                    aria-pressed={paymentMethod === 'COD'}
+                    className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                      paymentMethod === 'COD'
+                        ? 'border-plum-700 bg-plum-50/70 ring-2 ring-plum-700/15'
+                        : 'border-plum-900/10 bg-white hover:border-plum-300'
+                    }`}
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-100 text-gold-700">
+                      <Banknote className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-plum-950">Cash on Delivery</span>
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                            paymentMethod === 'COD'
+                              ? 'border-plum-700 bg-plum-700 text-white'
+                              : 'border-plum-300 text-transparent'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <Check className="h-3 w-3" />
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-plum-600">
+                        Pay in cash or UPI when your saree is delivered.
+                        {config.codFee > 0
+                          ? ` A handling fee of ${formatCurrency(config.codFee)} applies.`
+                          : ' No extra fee.'}
                       </span>
                     </span>
-                    <span className="mt-1 block text-xs leading-relaxed text-plum-600">
-                      Pay in cash or UPI when your saree is delivered.
-                      {config.codFee > 0
-                        ? ` A handling fee of ${formatCurrency(config.codFee)} applies.`
-                        : ' No extra fee.'}
-                    </span>
-                  </span>
-                </button>
+                  </button>
+                ) : null}
 
                 <button
                   type="button"

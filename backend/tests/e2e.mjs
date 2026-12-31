@@ -685,6 +685,23 @@ try {
     assert.equal(missing.status, 404);
   });
 
+  await check('online-only checkout blocks new COD orders and customer cancellations', async () => {
+    const settings = await api('/api/payments/config');
+    assert.equal(settings.body.data.codEnabled, false);
+    const result = await api('/api/orders', {
+      method: 'POST', token: customerToken,
+      body: { items: [{ product: state.p1.id, quantity: 1 }], shippingAddress, paymentMethod: 'COD' },
+    });
+    assert.equal(result.status, 403, JSON.stringify(result.body));
+    const blocked = await api(`/api/orders/${state.p1.id}/cancel`, {
+      method: 'POST', token: customerToken, body: { reason: 'Ordered by mistake' },
+    });
+    assert.equal(blocked.status, 403, JSON.stringify(blocked.body));
+  });
+
+  // Exercise legacy order management independently of the default storefront policy.
+  config.store.codEnabled = true;
+  config.store.customerCancellation = true;
   await check('COD order placement deducts stock, snapshots items, computes totals, and is idempotent', async () => {
     const res = await api('/api/orders', {
       method: 'POST',

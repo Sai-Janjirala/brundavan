@@ -27,7 +27,6 @@ export function Footer() {
           </h4>
           <ul className="mt-2.5 space-y-1.5 text-sm text-[#5E4266]">
             <li>Free Pan-India Shipping</li>
-            <li>Easy Returns &amp; Exchange</li>
             <li>Custom Maggam &amp; Computer Blouse Stitching</li>
             <li>New Store Visiting Free Gift</li>
           </ul>

@@ -49,21 +49,28 @@ function ProductCard({
   onDelete: (product: Product) => void;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }) {
+  const [mrpInput, setMrpInput] = useState(String(product.mrp));
   const [priceInput, setPriceInput] = useState(String(product.sellingPrice));
   const [stockInput, setStockInput] = useState(String(product.stock));
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
 
   useEffect(() => {
+    setMrpInput(String(product.mrp));
     setPriceInput(String(product.sellingPrice));
     setStockInput(String(product.stock));
-  }, [product.id, product.sellingPrice, product.stock]);
+  }, [product.id, product.mrp, product.sellingPrice, product.stock]);
 
-  const priceDirty = priceInput.trim() !== String(product.sellingPrice);
+  const priceDirty = mrpInput.trim() !== String(product.mrp) || priceInput.trim() !== String(product.sellingPrice);
   const stockDirty = stockInput.trim() !== String(product.stock);
 
   const handleInlineSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const nextMrp = Number(mrpInput);
+    if (!Number.isFinite(nextMrp) || nextMrp <= 0) {
+      showToast('Enter a positive MRP.', 'error');
+      return;
+    }
     const nextPrice = Number(priceInput);
     const nextStock = Number(stockInput);
 
@@ -71,8 +78,8 @@ function ProductCard({
       showToast('Enter a valid selling price.', 'error');
       return;
     }
-    if (nextPrice > product.mrp) {
-      showToast(`Selling price cannot be more than MRP ${formatCurrency(product.mrp)}.`, 'error');
+    if (nextPrice > nextMrp) {
+      showToast(`Selling price cannot be more than MRP ${formatCurrency(nextMrp)}.`, 'error');
       return;
     }
     if (stockInput.trim() === '' || !Number.isInteger(nextStock) || nextStock < 0) {
@@ -88,7 +95,7 @@ function ProductCard({
     try {
       let updated = product;
       if (priceDirty) {
-        updated = await adminService.updateProduct(product.id, { sellingPrice: nextPrice });
+        updated = await adminService.updateProduct(product.id, { mrp: nextMrp, sellingPrice: nextPrice });
       }
       if (stockDirty) {
         const result = await adminService.adjustStock(product.id, {
@@ -209,10 +216,17 @@ function ProductCard({
       </div>
 
       <form onSubmit={(event) => void handleInlineSave(event)} className="border-t border-plum-900/10 bg-cream-50/70 px-3.5 py-3 sm:px-4">
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-3 gap-2.5">
+          <label className="block">
+            <span className="mb-1 block text-[10px] font-bold tracking-wide text-plum-500 uppercase">MRP (₹)</span>
+            <input type="number" inputMode="decimal" min="0.01" step="0.01" required
+              className="input h-10 px-2 text-sm font-semibold"
+              value={mrpInput} onChange={(event) => setMrpInput(event.target.value)}
+              aria-label={`MRP for ${product.name}`} />
+          </label>
           <label className="block">
             <span className="mb-1 block text-[10px] font-bold tracking-wide text-plum-500 uppercase">
-              Selling price (₹)
+              Current price (₹)
             </span>
             <input
               type="number"
@@ -224,10 +238,6 @@ function ProductCard({
               onChange={(event) => setPriceInput(event.target.value)}
               aria-label={`Selling price for ${product.name}`}
             />
-            <span className="mt-1 block text-[10px] text-plum-500">
-              MRP {formatCurrency(product.mrp)}
-              {product.discountPercent ? ` · ${product.discountPercent}% off` : ''}
-            </span>
           </label>
           <label className="block">
             <span className="mb-1 block text-[10px] font-bold tracking-wide text-plum-500 uppercase">

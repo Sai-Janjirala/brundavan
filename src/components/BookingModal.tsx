@@ -30,7 +30,7 @@ const INITIAL_FORM: BookingFormData = {
   pincode: '',
   storeLocation: 'Warangal — Chowrastha',
   visitDate: '',
-  paymentMethod: 'COD',
+  paymentMethod: 'UPI',
   notes: '',
 };
 
@@ -352,7 +352,7 @@ export function BookingModal({
                   Select Payment Preference
                 </p>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  {(['COD', 'UPI', 'Pay at Store'] as const).map((method) => (
+                  {(['UPI', 'Pay at Store'] as const).map((method) => (
                     <button
                       key={method}
                       type="button"
@@ -363,9 +363,7 @@ export function BookingModal({
                           : 'border-[#E6D6EB] text-[#4A0E5C] hover:bg-[#FDF8F0]'
                       }`}
                     >
-                      {method === 'COD'
-                        ? 'Cash on Delivery'
-                        : method === 'UPI'
+                      {method === 'UPI'
                           ? 'UPI / GPay / PhonePe'
                           : 'Pay at Store'}
                     </button>

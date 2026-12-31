@@ -74,10 +74,12 @@ async function cachedRead<T>(key: string, fetcher: () => Promise<T>): Promise<T>
   if (!pending) {
     pending = fetcher()
       .then((data) => {
-        writeCache(key, data);
+        if (inflight.get(key) === pending) writeCache(key, data);
         return data;
       })
-      .finally(() => inflight.delete(key));
+      .finally(() => {
+        if (inflight.get(key) === pending) inflight.delete(key);
+      });
     inflight.set(key, pending);
   }
 

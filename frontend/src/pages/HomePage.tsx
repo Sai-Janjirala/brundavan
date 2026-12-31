@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  Banknote,
   HandHeart,
   MessageCircle,
   ShieldCheck,
@@ -20,7 +19,6 @@ import type { Category, Product } from '../types';
 const TRUST_POINTS = [
   { icon: Truck, title: 'Free shipping', text: 'On all orders above ₹1,999' },
   { icon: ShieldCheck, title: 'Secure payments', text: 'UPI, cards & netbanking via Razorpay' },
-  { icon: Banknote, title: 'Cash on Delivery', text: 'Pay when your saree arrives' },
   { icon: Sparkles, title: 'Handpicked weaves', text: 'Curated with care in Warangal' },
 ];
 
@@ -78,25 +76,29 @@ export function HomePage() {
   const [newest, setNewest] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
-    try {
-      const [featuredResult, newestResult, categoryList] = await Promise.all([
-        catalogService.listProducts({ featured: true, limit: 8, sort: 'newest' }),
-        catalogService.listProducts({ limit: 8, sort: 'newest' }),
-        catalogService.listCategories(),
-      ]);
-      setFeatured(featuredResult.items || []);
-      setNewest(newestResult.items || []);
-      setCategories(categoryList || []);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
+    setCategoriesLoading(true);
+    void catalogService.listCategories()
+      .then(setCategories)
+      .catch(() => setCategories([]))
+      .finally(() => setCategoriesLoading(false));
+
+    const [featuredResult, newestResult] = await Promise.allSettled([
+      catalogService.listProducts({ featured: true, limit: 8, sort: 'newest' })
+        .then(({ items }) => { setFeatured(items); return items.length; }),
+      catalogService.listProducts({ limit: 8, sort: 'newest' })
+        .then(({ items }) => setNewest(items)),
+    ]);
+    if (newestResult.status === 'rejected' &&
+        (featuredResult.status === 'rejected' || !featuredResult.value)) {
+      setError(errorMessage(newestResult.reason));
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -122,8 +124,8 @@ export function HomePage() {
               Warangal&apos;s beloved saree boutique
             </p>
             <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-plum-800 via-plum-700 to-rani-600 px-4 py-2 text-sm font-bold text-gold-200 shadow-md ring-1 ring-gold-400/60 sm:text-base">
-              <span style={{ fontFamily: 'var(--font-telugu)' }}>
-                అందం మీది — ఫ్యాషన్ మాది
+              <span lang="te" style={{ fontFamily: 'var(--font-telugu)' }}>
+                మీ అభిరుచికి మా ఎంపిక
               </span>
             </div>
             <h1 className="mt-4 font-display text-4xl leading-[1.08] font-bold text-plum-950 sm:text-5xl lg:text-6xl">
@@ -138,9 +140,9 @@ export function HomePage() {
             </h1>
             <p
               className="mt-4 text-base font-bold text-rani-600 sm:text-lg"
-              style={{ fontFamily: 'var(--font-telugu)' }}
+              lang="te" style={{ fontFamily: 'var(--font-telugu)' }}
             >
-              పట్టు చీరల అందం... ప్రతి పండుగకు బృందావనం!
+              పండుగ వేళ పట్టుచీర సొగసు
             </p>
             <p className="mt-3 max-w-xl text-base leading-relaxed text-plum-600 sm:text-lg">
               From lustrous Kanjeevaram silks to breezy handloom cottons — each saree at Brundavan
@@ -166,10 +168,6 @@ export function HomePage() {
               <span className="inline-flex items-center gap-1.5">
                 <Truck className="h-4 w-4 text-plum-700" aria-hidden="true" />
                 Free shipping over ₹1,999
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Banknote className="h-4 w-4 text-plum-700" aria-hidden="true" />
-                COD available
               </span>
             </div>
           </div>
@@ -209,7 +207,7 @@ export function HomePage() {
       </section>
 
       <section className="border-b border-plum-900/10 bg-white">
-        <div className="container-page grid grid-cols-2 gap-5 py-7 lg:grid-cols-4">
+        <div className="container-page grid grid-cols-1 gap-5 py-7 sm:grid-cols-3">
           {TRUST_POINTS.map((point) => (
             <div key={point.title} className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-plum-50 text-plum-700">
@@ -235,7 +233,7 @@ export function HomePage() {
           </div>
         ) : null}
 
-        {loading || categories.length > 0 ? (
+        {categoriesLoading || categories.length > 0 ? (
           <section className="mt-12">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -253,7 +251,7 @@ export function HomePage() {
               </Link>
             </div>
 
-            {loading ? (
+            {categoriesLoading ? (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {Array.from({ length: 4 }).map((_, index) => (
                   <div key={index} className="skeleton aspect-[4/3] rounded-2xl" />
@@ -261,7 +259,7 @@ export function HomePage() {
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                {categories.slice(0, 8).map((category) => {
+                {categories.map((category) => {
                   const imageUrl = category.image?.url || '';
                   const count = category.activeProductCount ?? category.productCount ?? 0;
                   return (
@@ -329,13 +327,13 @@ export function HomePage() {
               eyebrow="Handpicked favourites"
               title="Featured sarees"
               products={featured}
-              loading={loading}
+              loading={loading && !featured.length}
             />
             <ProductSection
               eyebrow="Fresh off the loom"
               title="New arrivals"
               products={newest}
-              loading={loading}
+              loading={loading && !newest.length}
               viewAllTo="/shop?sort=newest"
             />
           </>
@@ -359,18 +357,18 @@ export function HomePage() {
             </p>
             <p
               className="mt-2 inline-block rounded-xl bg-white/10 px-4 py-2 text-base font-bold text-gold-300 ring-1 ring-gold-400/40 sm:text-lg"
-              style={{ fontFamily: 'var(--font-telugu)' }}
+              lang="te" style={{ fontFamily: 'var(--font-telugu)' }}
             >
-              కట్టుకున్న ప్రతి చీరలో... తెలుగు సంప్రదాయపు సొగసు!
+              చీరకట్టులోనే ఉంది మన తెలుగింటి అందం.
             </p>
             <h2 className="mt-3 font-display text-3xl leading-tight font-bold text-cream-50 sm:text-4xl">
               A little loom, a lot of love — straight from Warangal &amp; Hanamkonda
             </h2>
             <p
               className="mt-2 text-sm font-semibold text-gold-200/90"
-              style={{ fontFamily: 'var(--font-telugu)' }}
+              lang="te" style={{ fontFamily: 'var(--font-telugu)' }}
             >
-              సంస్కృతికి, సంప్రదాయానికి ప్రతిరూపం — మన బృందావన్ ఫ్యాషన్స్
+              వరంగల్ నుంచి మీ కోసం ప్రేమగా ఎంచిన చీరలు
             </p>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-cream-200/80 sm:text-base">
               At Chowrastha in both Warangal and Hanamkonda, Brundavan Fashions began as a family
