@@ -107,6 +107,15 @@ export function HomePage() {
 
   return (
     <div>
+      <img
+        src="/images/landing.jpg"
+        alt="Brundavan Fashions, Chowrastha Warangal and Hanamkonda. Call 9985109111."
+        width={1599}
+        height={799}
+        fetchPriority="high"
+        className="block h-auto w-full"
+      />
+
       <section className="relative overflow-hidden border-b border-plum-900/10 bg-gradient-to-br from-cream-50 via-cream-100 to-gold-100/70">
         <div
           className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-gold-300/35 blur-3xl"
@@ -117,15 +126,7 @@ export function HomePage() {
           aria-hidden="true"
         />
 
-        <div className="container-page relative py-3 sm:py-6">
-          <img
-            src="/images/landing.jpg"
-            alt="Brundavan Fashions, Chowrastha Warangal and Hanamkonda. Call 9985109111."
-            width={1599}
-            height={799}
-            fetchPriority="high"
-            className="mx-auto h-auto w-full max-w-5xl rounded-xl shadow-lg ring-1 ring-plum-900/10 sm:rounded-3xl"
-          />
+        <div className="container-page relative">
           <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 py-5 text-center lg:flex-row lg:text-left">
             <h1 className="font-display text-2xl font-bold text-plum-950 sm:text-3xl">
               Handpicked sarees from Warangal
