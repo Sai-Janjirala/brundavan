@@ -78,11 +78,11 @@ export function CartPage() {
             return (
               <article
                 key={item.productId}
-                className="card flex gap-4 p-4 transition hover:shadow-md"
+                className="card flex gap-2 p-3 sm:gap-4 sm:p-4 transition hover:shadow-md"
               >
                 <Link
                   to={`/product/${item.slug}`}
-                  className="h-28 w-24 shrink-0 overflow-hidden rounded-xl bg-plum-100 sm:h-32 sm:w-28"
+                  className="h-24 w-16 shrink-0 overflow-hidden rounded-xl bg-plum-100 sm:h-32 sm:w-28"
                 >
                   {item.image ? (
                     <img

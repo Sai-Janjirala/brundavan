@@ -53,13 +53,13 @@ function ProductSection({
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
             <ProductCardSkeleton key={index} />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-4">
           {products.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
@@ -117,90 +117,26 @@ export function HomePage() {
           aria-hidden="true"
         />
 
-        <div className="container-page relative grid items-center gap-12 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
-          <div>
-            <p className="eyebrow inline-flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Warangal&apos;s beloved saree boutique
-            </p>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-plum-800 via-plum-700 to-rani-600 px-4 py-2 text-sm font-bold text-gold-200 shadow-md ring-1 ring-gold-400/60 sm:text-base">
-              <span lang="te" style={{ fontFamily: 'var(--font-telugu)' }}>
-                మీ అభిరుచికి మా ఎంపిక
-              </span>
-            </div>
-            <h1 className="mt-4 font-display text-4xl leading-[1.08] font-bold text-plum-950 sm:text-5xl lg:text-6xl">
-              Drape yourself in{' '}
-              <span className="relative inline-block text-plum-700">
-                timeless elegance
-                <span
-                  className="absolute -bottom-1 left-0 h-1 w-full rounded-full bg-gold-400/80"
-                  aria-hidden="true"
-                />
-              </span>
+        <div className="container-page relative py-3 sm:py-6">
+          <img
+            src="/images/landing.jpg"
+            alt="Brundavan Fashions, Chowrastha Warangal and Hanamkonda. Call 9985109111."
+            width={1599}
+            height={799}
+            fetchPriority="high"
+            className="mx-auto h-auto w-full max-w-5xl rounded-xl shadow-lg ring-1 ring-plum-900/10 sm:rounded-3xl"
+          />
+          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 py-5 text-center lg:flex-row lg:text-left">
+            <h1 className="font-display text-2xl font-bold text-plum-950 sm:text-3xl">
+              Handpicked sarees from Warangal
             </h1>
-            <p
-              className="mt-4 text-base font-bold text-rani-600 sm:text-lg"
-              lang="te" style={{ fontFamily: 'var(--font-telugu)' }}
-            >
-              పండుగ వేళ పట్టుచీర సొగసు
-            </p>
-            <p className="mt-3 max-w-xl text-base leading-relaxed text-plum-600 sm:text-lg">
-              From lustrous Kanjeevaram silks to breezy handloom cottons — each saree at Brundavan
-              Fashions is handpicked for its weave, colour and craft, then delivered straight to
-              your doorstep.
-            </p>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/shop" className="btn-primary h-12 px-7 text-base">
-                Shop the collection
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
+              <Link to="/shop" className="btn-primary min-h-12">
+                Shop the collection <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link to="/shop?sort=newest" className="btn-outline h-12 px-7 text-base">
+              <Link to="/shop?sort=newest" className="btn-outline min-h-12">
                 Explore new arrivals
               </Link>
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-plum-600">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-plum-700" aria-hidden="true" />
-                Secure Razorpay payments
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Truck className="h-4 w-4 text-plum-700" aria-hidden="true" />
-                Free shipping over ₹1,999
-              </span>
-            </div>
-          </div>
-
-          <div className="relative mx-auto w-full max-w-xl">
-            <div className="overflow-hidden rounded-3xl border-[5px] border-white bg-white shadow-2xl shadow-plum-900/25 ring-1 ring-gold-400/50">
-              <img
-                src="/images/banner.jpg"
-                alt="Brundavan Fashions — Chowrastha Warangal & Hanamkonda"
-                className="h-auto w-full object-cover"
-              />
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-              <div className="flex items-center gap-2 rounded-2xl bg-white/95 px-3.5 py-2 shadow-sm ring-1 ring-plum-900/10">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-plum-100 text-plum-700">
-                  <Truck className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold text-plum-950">Free shipping</p>
-                  <p className="text-[11px] text-plum-500">On orders above ₹1,999</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 rounded-2xl bg-white/95 px-3.5 py-2 shadow-sm ring-1 ring-plum-900/10">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gold-100 text-gold-700">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold text-plum-950">Warangal &amp; Hanamkonda</p>
-                  <p className="text-[11px] text-plum-500">Authentic weaves, fair prices</p>
-                </div>
-              </div>
             </div>
           </div>
         </div>

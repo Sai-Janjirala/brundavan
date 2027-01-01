@@ -267,7 +267,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`animate-fade-up relative my-auto max-h-[92vh] w-full ${widthClass} overflow-y-auto rounded-t-3xl bg-cream-50 shadow-2xl sm:rounded-3xl`}
+        className={`animate-fade-up relative my-auto max-h-[92dvh] overscroll-contain w-full ${widthClass} overflow-y-auto rounded-t-3xl bg-cream-50 shadow-2xl sm:rounded-3xl`}
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-plum-900/10 bg-cream-50/95 px-5 py-4 backdrop-blur sm:px-6">
           <div>
