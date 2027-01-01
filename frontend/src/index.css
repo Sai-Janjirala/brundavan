@@ -154,3 +154,40 @@
   background-size: 800px 100%;
   animation: shimmer 1.4s linear infinite;
 }
+
+@media (width < 40rem) {
+  .container-page {
+    padding-inline: clamp(0.625rem, 3vw, 1rem);
+  }
+
+  .grid > *, .flex > form, main, .input {
+    min-width: 0;
+  }
+
+  main, [role="dialog"], footer {
+    overflow-wrap: anywhere;
+  }
+
+  input:not([type="checkbox"], [type="radio"]), textarea, select {
+    font-size: 1rem;
+    max-width: 100%;
+  }
+
+  .btn-primary, .btn-outline, .btn-gold, .btn-danger, .input {
+    min-height: 44px;
+  }
+
+  header button[aria-label], header a[aria-label] {
+    min-width: 44px;
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .card:is(.p-5, .p-6, .p-8) {
+    padding: 1rem;
+  }
+
+  :where(input, textarea, select) {
+    scroll-margin-block: 8rem;
+  }
+}

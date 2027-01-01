@@ -13,20 +13,20 @@ export function Logo({
       to="/"
       onClick={onClick}
       aria-label={`${env.brandName} — home`}
-      className="group inline-flex items-center gap-2.5"
+      className="group inline-flex items-center gap-1 sm:gap-2.5"
     >
       <img
         src="/images/logo-mark.png"
         alt=""
         width={320}
         height={260}
-        className={`h-11 w-auto shrink-0 object-contain transition group-hover:scale-[1.03] ${
+        className={`h-8 sm:h-11 w-auto shrink-0 object-contain transition group-hover:scale-[1.03] ${
           light ? 'rounded-xl bg-cream-50 p-1 shadow-sm ring-1 ring-gold-400/40' : ''
         }`}
       />
       <span className="leading-none">
         <span
-          className={`block font-display text-[22px] font-bold tracking-tight ${
+          className={`block font-display text-lg sm:text-[22px] font-bold tracking-tight ${
             light ? 'text-cream-50' : 'text-plum-900'
           }`}
         >

@@ -63,7 +63,7 @@ export function ProductCard({ product }: { product: Product }) {
         ) : null}
       </Link>
 
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-2.5 sm:p-4">
         <p className="text-[11px] font-bold tracking-[0.14em] text-plum-500 uppercase">
           {product.category?.slug ? (
             <Link to={`/shop?category=${encodeURIComponent(product.category.slug)}`} className="hover:underline">
@@ -93,7 +93,7 @@ export function ProductCard({ product }: { product: Product }) {
             <button
               type="button"
               onClick={() => addItem(product, 1)}
-              className="btn-primary h-10 w-full text-sm"
+              className="btn-primary min-h-11 w-full gap-1 px-1 text-xs sm:gap-2 sm:px-4 sm:text-sm"
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               Add to bag
@@ -102,7 +102,7 @@ export function ProductCard({ product }: { product: Product }) {
             <button
               type="button"
               disabled
-              className="inline-flex h-10 w-full cursor-not-allowed items-center justify-center rounded-full bg-plum-100 text-sm font-bold text-plum-500"
+              className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-full bg-plum-100 text-sm font-bold text-plum-500"
             >
               Out of stock
             </button>

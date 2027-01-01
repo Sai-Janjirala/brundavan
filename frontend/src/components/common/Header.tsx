@@ -89,7 +89,7 @@ export function Header() {
         Free shipping on orders above ₹1,999 · Authentic handpicked weaves from Warangal
       </div>
       <div className="border-b border-plum-900/10 bg-cream-50/95 backdrop-blur">
-        <div className="container-page flex h-[68px] items-center justify-between gap-3">
+        <div className="container-page flex h-16 items-center justify-between gap-1 sm:h-[68px] sm:gap-3">
           <div className="flex items-center gap-2 lg:hidden">
             <button
               type="button"
@@ -121,7 +121,7 @@ export function Header() {
             ))}
           </nav>
 
-          <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2.5">
+          <div className="flex flex-1 items-center justify-end gap-0 sm:gap-2.5">
             <form
               onSubmit={submitSearch}
               role="search"
@@ -173,7 +173,7 @@ export function Header() {
                   <div
                     role="menu"
                     aria-label="Account menu"
-                    className="absolute top-full right-0 z-50 mt-2 w-64 rounded-2xl border border-plum-900/10 bg-white p-2 shadow-xl"
+                    className="absolute top-full right-0 z-50 mt-2 w-64 max-w-[calc(100vw-5rem)] rounded-2xl border border-plum-900/10 bg-white p-2 shadow-xl"
                   >
                     <div className="px-2.5 py-2">
                       <p className="truncate text-sm font-bold text-plum-950">{user.name}</p>
