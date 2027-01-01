@@ -113,7 +113,7 @@ export function HomePage() {
         width={1599}
         height={799}
         fetchPriority="high"
-        className="block h-auto w-full"
+        className="mx-auto mb-2 block h-auto max-h-[calc(100svh-7.25rem)] w-[calc(100%-0.5rem)] object-contain sm:max-h-[calc(100svh-6.375rem)]"
       />
 
       <section className="relative overflow-hidden border-b border-plum-900/10 bg-gradient-to-br from-cream-50 via-cream-100 to-gold-100/70">
