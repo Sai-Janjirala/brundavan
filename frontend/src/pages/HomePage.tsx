@@ -89,9 +89,9 @@ export function HomePage() {
       .finally(() => setCategoriesLoading(false));
 
     const [featuredResult, newestResult] = await Promise.allSettled([
-      catalogService.listProducts({ featured: true, limit: 8, sort: 'newest' })
+      catalogService.listProducts({ featured: true, inStock: true, limit: 8, sort: 'newest' })
         .then(({ items }) => { setFeatured(items); return items.length; }),
-      catalogService.listProducts({ limit: 8, sort: 'newest' })
+      catalogService.listProducts({ inStock: true, limit: 8, sort: 'newest' })
         .then(({ items }) => setNewest(items)),
     ]);
     if (newestResult.status === 'rejected' &&
@@ -170,6 +170,48 @@ export function HomePage() {
           </div>
         ) : null}
 
+        {!error && !loading && featured.length === 0 && newest.length === 0 ? (
+          <section className="mt-12 rounded-3xl border border-plum-900/10 bg-white px-6 py-12 text-center shadow-sm">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-plum-50 text-plum-700">
+              <Sparkles className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 font-display text-2xl font-bold text-plum-950 sm:text-3xl">
+              Fresh Collection Arriving Soon
+            </h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-plum-600">
+              Our store team is uploading the latest handpicked sarees, maggam works, and
+              designer blouses. Visit our Warangal or Hanamkonda showrooms or message us on
+              WhatsApp for live stock.
+            </p>
+            <a
+              href={whatsappUrl('Hello Brundavan Fashions! Please share your latest saree collection.')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-gold mt-6 inline-flex"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Enquire on WhatsApp
+            </a>
+          </section>
+        ) : !error ? (
+          <>
+            <ProductSection
+              eyebrow="New arrivals"
+              title="Available now"
+              products={newest}
+              loading={loading && !newest.length}
+              viewAllTo="/shop?sort=newest&inStock=true"
+            />
+            <ProductSection
+              eyebrow="Handpicked favourites"
+              title="Featured sarees"
+              products={featured.filter((item) => !newest.some(({ id }) => id === item.id))}
+              viewAllTo="/shop?inStock=true"
+              loading={loading && !featured.length}
+            />
+          </>
+        ) : null}
+
         {categoriesLoading || categories.length > 0 ? (
           <section className="mt-12">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -233,47 +275,6 @@ export function HomePage() {
               </div>
             )}
           </section>
-        ) : null}
-
-        {!error && !loading && featured.length === 0 && newest.length === 0 ? (
-          <section className="mt-12 rounded-3xl border border-plum-900/10 bg-white px-6 py-12 text-center shadow-sm">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-plum-50 text-plum-700">
-              <Sparkles className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <h2 className="mt-4 font-display text-2xl font-bold text-plum-950 sm:text-3xl">
-              Fresh Collection Arriving Soon
-            </h2>
-            <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-plum-600">
-              Our store team is uploading the latest handpicked sarees, maggam works, and
-              designer blouses. Visit our Warangal or Hanamkonda showrooms or message us on
-              WhatsApp for live stock.
-            </p>
-            <a
-              href={whatsappUrl('Hello Brundavan Fashions! Please share your latest saree collection.')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-gold mt-6 inline-flex"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Enquire on WhatsApp
-            </a>
-          </section>
-        ) : !error ? (
-          <>
-            <ProductSection
-              eyebrow="Handpicked favourites"
-              title="Featured sarees"
-              products={featured}
-              loading={loading && !featured.length}
-            />
-            <ProductSection
-              eyebrow="Fresh off the loom"
-              title="New arrivals"
-              products={newest}
-              loading={loading && !newest.length}
-              viewAllTo="/shop?sort=newest"
-            />
-          </>
         ) : null}
       </div>
 

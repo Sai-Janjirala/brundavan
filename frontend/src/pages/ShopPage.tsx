@@ -17,7 +17,7 @@ import { errorMessage } from '../lib/api';
 import { catalogService } from '../services/catalog.service';
 import type { Category, Pagination as PaginationType, Product, ProductSort } from '../types';
 
-const PAGE_LIMIT = 12;
+const PAGE_LIMIT = 24;
 
 const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
   { value: 'newest', label: 'Newest first' },
