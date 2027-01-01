@@ -17,7 +17,7 @@ import { useCart } from '../context/CartContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { errorMessage } from '../lib/api';
 import { MAX_QTY_PER_ITEM, whatsappUrl } from '../lib/config';
-import { formatCurrency } from '../lib/format';
+import { formatCurrency, getDiscount } from '../lib/format';
 import { catalogService } from '../services/catalog.service';
 import type { ProductDetailData } from '../types';
 
@@ -105,7 +105,7 @@ export function ProductDetailPage() {
   const mainImage = images[safeIndex]?.url || '';
   const price = Number(product.effectivePrice);
   const mrp = Number(product.mrp);
-  const hasDiscount = product.effectiveDiscountPercent > 0 && mrp > price;
+  const discount = getDiscount(mrp, price);
   const maxQty = Math.max(1, Math.min(product.stock, MAX_QTY_PER_ITEM));
   const enquireMessage = whatsappUrl(
     `Hello Brundavan Fashions! I'm interested in "${product.name}" (SKU: ${product.sku}, price ${formatCurrency(price)}). Could you share more details?`,
@@ -163,9 +163,9 @@ export function ProductDetailPage() {
             )}
 
             <div className="absolute top-4 left-4 flex flex-col items-start gap-2">
-              {hasDiscount ? (
+              {discount ? (
                 <span className="rounded-full bg-rani-500 px-3 py-1 text-xs font-bold text-white shadow-sm">
-                  {Math.round(product.effectiveDiscountPercent)}% OFF
+                  {discount.label}
                 </span>
               ) : null}
               {product.isFeatured ? (
@@ -235,11 +235,11 @@ export function ProductDetailPage() {
 
           <div className="mt-5 flex flex-wrap items-end gap-3">
             <span className="text-3xl font-bold text-plum-950">{formatCurrency(price)}</span>
-            {hasDiscount ? (
+            {discount ? (
               <>
                 <span className="text-lg text-plum-400 line-through">{formatCurrency(mrp)}</span>
                 <span className="rounded-full bg-rani-500 px-2.5 py-1 text-xs font-bold text-white">
-                  {Math.round(product.effectiveDiscountPercent)}% OFF
+                  {discount.label}
                 </span>
               </>
             ) : null}

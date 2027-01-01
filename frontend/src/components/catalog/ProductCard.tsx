@@ -1,7 +1,7 @@
 import { ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
-import { formatCurrency } from '../../lib/format';
+import { formatCurrency, getDiscount } from '../../lib/format';
 import type { Product } from '../../types';
 
 export function ProductCard({ product }: { product: Product }) {
@@ -9,7 +9,7 @@ export function ProductCard({ product }: { product: Product }) {
   const imageUrl = product.coverImageUrl || product.images?.[0]?.url || '';
   const price = Number(product.effectivePrice);
   const mrp = Number(product.mrp);
-  const hasDiscount = product.effectiveDiscountPercent > 0 && mrp > price;
+  const discount = getDiscount(mrp, price);
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-plum-900/10 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-plum-900/10">
@@ -38,9 +38,9 @@ export function ProductCard({ product }: { product: Product }) {
         )}
 
         <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5">
-          {hasDiscount ? (
+          {discount ? (
             <span className="rounded-full bg-rani-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
-              {Math.round(product.effectiveDiscountPercent)}% OFF
+              {discount.label}
             </span>
           ) : null}
           {product.isFeatured ? (
@@ -83,12 +83,18 @@ export function ProductCard({ product }: { product: Product }) {
 
         <div className="mt-3 flex flex-wrap items-baseline gap-2">
           <span className="text-lg font-bold text-plum-950">{formatCurrency(price)}</span>
-          {hasDiscount ? (
+          {discount ? (
             <span className="text-xs text-plum-500 line-through">MRP {formatCurrency(mrp)}</span>
           ) : null}
         </div>
 
-        <div className="mt-4">
+        {discount ? (
+          <p className="mt-1 text-xs font-bold text-emerald-700 sm:text-sm">
+            You save {formatCurrency(discount.savings)}
+          </p>
+        ) : null}
+
+        <div className="mt-auto pt-4">
           {product.inStock ? (
             <button
               type="button"
