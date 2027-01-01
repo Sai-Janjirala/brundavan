@@ -65,8 +65,9 @@ export function clearCatalogCache() {
   }
 }
 
-async function cachedRead<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
-  const entry = readCache<T>(key);
+// Always refresh listings so newly published products appear on the next visit.
+async function cachedRead<T>(key: string, fetcher: () => Promise<T>, cache = true): Promise<T> {
+  const entry = cache ? readCache<T>(key) : null;
   const age = entry ? Date.now() - entry.at : Infinity;
   if (entry && age < FRESH_TTL_MS) return entry.data;
 
@@ -74,7 +75,7 @@ async function cachedRead<T>(key: string, fetcher: () => Promise<T>): Promise<T>
   if (!pending) {
     pending = fetcher()
       .then((data) => {
-        if (inflight.get(key) === pending) writeCache(key, data);
+        if (cache && inflight.get(key) === pending) writeCache(key, data);
         return data;
       })
       .finally(() => {
@@ -95,8 +96,11 @@ export const catalogService = {
   listCategories(): Promise<Category[]> {
     return cachedRead('categories', async () => {
       const result = await apiRequest<{ categories: Category[] }>('/categories');
-      return result.categories || [];
-    });
+      return [...(result.categories || [])].sort((a, b) =>
+        Number(Boolean(b.activeProductCount ?? b.productCount)) -
+        Number(Boolean(a.activeProductCount ?? a.productCount)),
+      );
+    }, false);
   },
 
   async getCategory(slug: string): Promise<Category> {
@@ -119,7 +123,7 @@ export const catalogService = {
       featured: query.featured,
     };
     const path = `/products${buildQuery(params)}`;
-    return cachedRead(path, () => apiRequest<Paginated<Product>>(path));
+    return cachedRead(path, () => apiRequest<Paginated<Product>>(path), false);
   },
 
   getProduct(slug: string): Promise<ProductDetailData> {
