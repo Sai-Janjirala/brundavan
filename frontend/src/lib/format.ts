@@ -7,6 +7,16 @@ export function formatCurrency(value: number | null | undefined): string {
   })}`;
 }
 
+export function getDiscount(mrp: number, price: number) {
+  if (!Number.isFinite(mrp) || !Number.isFinite(price) || price < 0 || price >= mrp) return null;
+
+  const savings = (Math.round(mrp * 100) - Math.round(price * 100)) / 100;
+  if (savings <= 0) return null;
+  const percent = Math.round((savings / mrp) * 100);
+  const label = percent === 0 ? '<1% OFF' : percent === 100 && price > 0 ? '>99% OFF' : `${percent}% OFF`;
+  return { savings, label };
+}
+
 function toDate(value: string | number | Date | null | undefined): Date | null {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
